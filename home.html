@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Client Portal – Home</title>
+<link rel="icon" href="assets/favicon.png">
+<link rel="stylesheet" href="css/portal.css">
+<style>
+  .tile { display: flex; flex-direction: column; gap: 20px; padding: 32px; border-radius: 24px; text-decoration: none; color: var(--ink); min-height: 300px; transition: box-shadow .2s, transform .2s; }
+  .tile:hover { box-shadow: 0 18px 48px rgba(11,11,12,0.12); transform: translateY(-2px); color: var(--ink); }
+  .tile .ic { width: 56px; height: 56px; border-radius: 50%; background: var(--ink); display: flex; align-items: center; justify-content: center; }
+  .tile .t { font-family: var(--display); font-weight: 700; font-size: 24px; }
+  .tile .d { font-size: 15px; line-height: 1.6; color: var(--g600); }
+  .tile .go { margin-top: auto; font-weight: 600; font-size: 15px; }
+  @media (max-width: 640px) { header.top, main.wrap { padding-left: 20px !important; padding-right: 20px !important; } }
+</style>
+</head>
+<body>
+<div style="min-height:100vh;display:flex;flex-direction:column">
+  <header class="top" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:20px 40px;border-bottom:1px solid var(--g200)">
+    <a href="home.html" style="display:flex"><img src="assets/logo-full.png" alt="The Penguin Group" style="height:40px;width:auto;display:block"></a>
+    <div style="display:flex;align-items:center;gap:12px">
+      <span id="company" style="font-size:14px;color:var(--g600)"></span>
+      <span id="avatar" class="avatar"></span>
+      <a href="#" data-signout style="font-size:14px;font-weight:500;color:var(--g600)">Sign out</a>
+    </div>
+  </header>
+  <main class="wrap" style="flex:1 1 auto;width:100%;max-width:1200px;margin:0 auto;padding:64px 40px;display:flex;flex-direction:column;gap:40px">
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <h1 id="hello" style="font-weight:700;font-size:40px;line-height:1.15">Welcome back<span class="dot">.</span></h1>
+      <p id="intro" style="margin:0;font-size:17px;line-height:1.6;color:var(--g600);max-width:640px">Everything we built for you lives here. Pick where you want to go.</p>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px">
+      <a href="documents.html" class="tile" style="background:var(--lavender)">
+        <span class="ic" id="ic-doc"></span>
+        <span style="display:flex;flex-direction:column;gap:8px"><span class="t">Documents</span><span class="d">Your SOPs, process maps and system guides, in one place.</span></span>
+        <span class="go">Open documents →</span>
+      </a>
+      <a href="training.html" class="tile" style="background:var(--mint)">
+        <span class="ic" id="ic-train"></span>
+        <span style="display:flex;flex-direction:column;gap:8px"><span class="t">Training</span><span class="d">Short videos and guides showing your team how to use the system.</span></span>
+        <span class="go">Start training →</span>
+      </a>
+      <a href="chat.html" class="tile" style="background:var(--butter)">
+        <span class="ic" id="ic-chat"></span>
+        <span style="display:flex;flex-direction:column;gap:8px"><span class="t">Penguin Assistant</span><span class="d">Ask how to do anything in your system and get a straight answer.</span></span>
+        <span class="go">Start a chat →</span>
+      </a>
+    </div>
+    <a href="report.html" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding:20px 28px;border:1px solid var(--g200);border-radius:20px;text-decoration:none;color:var(--g700)">
+      <span style="display:flex;flex-direction:column;gap:2px">
+        <span style="font-size:13px;font-weight:600;color:var(--g600)">Your knowledge score</span>
+        <span id="score" style="font-family:var(--display);font-weight:800;font-size:32px;line-height:1.1;color:var(--ink)">–</span>
+      </span>
+      <span style="flex:1 1 240px;display:flex;flex-direction:column;gap:8px">
+        <span id="progress-text" style="font-size:14px">Loading…</span>
+        <span class="bar"><span id="progress-bar" style="width:0%"></span></span>
+      </span>
+      <span style="font-weight:600;font-size:15px;color:var(--ink)">View knowledge report →</span>
+    </a>
+  </main>
+  <footer style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:20px 40px;background:var(--g50);font-size:13px;color:var(--g500)">
+    <span>Better systems, Bigger profits<span class="dot" style="font-weight:700">.</span></span>
+    <span>The Penguin Group | Orangeburg, NY</span>
+  </footer>
+</div>
+<script type="module">
+import { supabase, requireUser, esc, initials, firstName, icon, scoreOf } from './js/app.js';
+const $ = (id) => document.getElementById(id);
+$('ic-doc').innerHTML = icon('documents', 26, '#FBAF2A');
+$('ic-train').innerHTML = icon('training', 26, '#FBAF2A');
+$('ic-chat').innerHTML = icon('chat', 26, '#FBAF2A');
+
+const { profile, company } = await requireUser();
+$('company').textContent = company.name;
+$('avatar').textContent = initials(profile.full_name);
+$('avatar').title = profile.full_name;
+$('hello').innerHTML = `Welcome back, ${esc(firstName(profile.full_name))}<span class="dot">.</span>`;
+$('intro').textContent = `Everything we built for ${company.name} lives here. Pick where you want to go.`;
+
+const [{ data: lessons = [] }, { data: progress = [] }] = await Promise.all([
+  supabase.from('lessons').select('id'),
+  supabase.from('lesson_progress').select('user_id, rating'),
+]);
+const mine = (progress || []).filter((p) => p.user_id === profile.id);
+const total = (lessons || []).length;
+const myScore = scoreOf(mine);
+const teamScore = scoreOf(progress || []);
+$('score').textContent = myScore === null ? '–' : myScore + '%';
+$('progress-text').textContent = `${mine.length} of ${total} lessons done` + (teamScore === null ? '' : ` · Team score ${teamScore}%`);
+$('progress-bar').style.width = total ? Math.round(mine.length / total * 100) + '%' : '0%';
+</script>
+</body>
+</html>

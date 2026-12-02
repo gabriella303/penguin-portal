@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Client Portal – Penguin Assistant</title>
+<link rel="icon" href="assets/favicon.png">
+<link rel="stylesheet" href="css/portal.css">
+<style>
+  .chip { min-height: 36px; padding: 0 14px; border: 1px solid var(--g200); border-radius: 999px; background: #fff; font-size: 13px; color: var(--g700); cursor: pointer; }
+  .chip:hover { border-color: var(--ink); }
+  .u { align-self: flex-end; max-width: 80%; background: var(--cream); color: var(--ink); border-radius: 20px 20px 6px 20px; padding: 12px 18px; font-size: 15px; line-height: 1.6; white-space: pre-line; }
+  .b { display: flex; gap: 14px; align-items: flex-start; }
+  .b .me { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--ink); display: flex; align-items: center; justify-content: center; }
+  .b .me span { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
+  .b .txt { flex: 1; min-width: 0; font-size: 15px; line-height: 1.7; color: var(--ink-soft); white-space: pre-line; }
+  .typing span { display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: var(--g400); animation: blink 1s infinite; }
+  .typing span:nth-child(2) { animation-delay: .2s; } .typing span:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 50% { opacity: .2; } }
+  @media (max-width: 640px) { .topbar { padding: 16px 20px; } }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div id="top"></div>
+    <button type="button" id="new" class="btn btn-amber" style="min-height:44px">
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>New chat
+    </button>
+    <div class="navlist">
+      <div class="group-label">Recent</div>
+      <div id="chats"><div class="muted" style="padding:0 12px;font-size:14px">Loading…</div></div>
+    </div>
+  </aside>
+  <main class="main" style="min-height:100vh">
+    <div class="topbar">
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <span id="chat-title" style="font-family:var(--display);font-weight:600;font-size:16px;color:var(--ink)">New chat</span>
+        <span style="font-size:13px;color:var(--g500)">Knows your workspace, SOPs and automations</span>
+      </div>
+    </div>
+    <div id="scroller" style="flex:1;overflow-y:auto;padding:32px 24px">
+      <div id="messages" style="max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:28px"></div>
+    </div>
+    <div style="padding:0 24px 24px">
+      <div style="max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:12px">
+        <div id="chips" style="display:flex;flex-wrap:wrap;gap:8px">
+          <button type="button" class="chip">How do I add a new client?</button>
+          <button type="button" class="chip">What happens when I change a status?</button>
+          <button type="button" class="chip">Where is the weekly report SOP?</button>
+        </div>
+        <form id="form" style="display:flex;align-items:flex-end;gap:8px;padding:10px 10px 10px 18px;border:1px solid var(--g300);border-radius:24px;background:#fff;box-shadow:0 6px 20px rgba(11,11,12,0.06)">
+          <label style="flex:1;display:flex">
+            <span class="sr-only">Message</span>
+            <textarea id="input" rows="1" placeholder="Ask anything about your system…" style="flex:1;border:0;outline:0;resize:none;font:inherit;font-size:15px;line-height:1.5;padding:8px 0;color:var(--ink);background:transparent;max-height:160px"></textarea>
+          </label>
+          <button type="button" id="attach" aria-label="Attach a file" style="flex:none;width:40px;height:40px;border:0;border-radius:50%;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--g600)">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"></path></svg>
+          </button>
+          <button type="submit" id="send" aria-label="Send" style="flex:none;width:40px;height:40px;border:0;border-radius:50%;background:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FBAF2A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"></path><path d="m5 12 7-7 7 7"></path></svg>
+          </button>
+        </form>
+        <p style="margin:0;text-align:center;font-size:12px;color:var(--g500)">The assistant answers from your documents and training. Check important steps against the SOP.</p>
+      </div>
+    </div>
+  </main>
+</div>
+<script type="module">
+import { supabase, requireUser, esc, sidebarTop, firstName, toast } from './js/app.js';
+const $ = (id) => document.getElementById(id);
+$('top').outerHTML = sidebarTop('chat');
+
+const { profile, company } = await requireUser();
+const [{ data: docs }, { data: lessons }] = await Promise.all([
+  supabase.from('documents').select('id,title,category,purpose'),
+  supabase.from('lessons').select('id,title,category,about,length'),
+]);
+
+let chats = [];
+let current = null;   // { id, title } or null for a new, unsaved chat
+let messages = [];
+
+// ---------- The assistant ----------
+// Answers by searching this client's own documents and lessons.
+// (Swap this function for a call to an AI model later.)
+const STOP = new Set('a an the and or but if to of in on at for with by is are was were be been do does did how what where when why who which i me my we our you your it its this that can could should would will there here about from into up out get got have has had need want please tell show help find'.split(' '));
+const words = (s) => (s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((w) => w.length > 2 && !STOP.has(w));
+const stem = (w) => w.replace(/(ing|ed|es|s)$/, '');
+
+function answer(question) {
+  const q = words(question).map(stem);
+  const ql = question.toLowerCase();
+  if (!q.length) return `Hi ${firstName(profile.full_name)}! Ask me anything about your system, like how to add a client or where an SOP lives.`;
+  if (/password|log ?in|sign ?in/.test(ql) && !/workspace/.test(ql))
+    return 'To change your password, sign out, then click **Forgot password?** on the sign-in page and follow the email link.\n\nFor help with logging in to the system itself, see the lesson [Logging in to your workspace](training.html).';
+  if (/score|report|progress|rating/.test(ql) && !/weekly/.test(ql))
+    return 'Your knowledge score is the average of your lesson ratings (1 = 20%, 5 = 100%). Complete lessons under [Training](training.html) to raise it, and see the full breakdown in your [Knowledge report](report.html).';
+
+  const score = (title, body) => {
+    const t = words(title).map(stem), b = words(body).map(stem);
+    return q.reduce((s, w) => s + (t.includes(w) ? 3 : 0) + (b.includes(w) ? 1 : 0), 0);
+  };
+  const hits = [
+    ...(docs || []).map((d) => ({ kind: 'doc', item: d, s: score(d.title, d.purpose + ' ' + d.category) })),
+    ...(lessons || []).map((l) => ({ kind: 'lesson', item: l, s: score(l.title, l.about + ' ' + l.category) })),
+  ].filter((h) => h.s > 0).sort((a, b) => b.s - a.s).slice(0, 3);
+
+  if (!hits.length)
+    return `I couldn't find that in ${company.name}'s documents or training yet.\n\nYour implementer can help: email [${company.implementer_email || 'info@thepenguin.group'}](mailto:${company.implementer_email || 'info@thepenguin.group'}) and mention what you were trying to do.`;
+
+  const line = (h) => h.kind === 'doc'
+    ? `**[${h.item.title}](documents.html?id=${h.item.id})** (${h.item.category}): ${h.item.purpose}`
+    : `**[${h.item.title}](training.html?id=${h.item.id})** (${h.item.length} lesson): ${h.item.about}`;
+  const [top, ...rest] = hits;
+  let out = `The best place to look is ${line(top)}`;
+  if (rest.length) out += `\n\nAlso useful:\n${rest.map((h) => '• ' + line(h)).join('\n')}`;
+  out += '\n\nIf that doesn\'t answer it, tell me a bit more about what you\'re trying to do.';
+  return out;
+}
+
+// Light formatting: **bold** and [links](url). Only links the assistant generates are rendered.
+const fmt = (s) => esc(s)
+  .replace(/\[([^\]]+)\]\(((?:documents|training|report|chat)\.html[^)\s]*|mailto:[^)\s]+)\)/g, '<a href="$2">$1</a>')
+  .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+
+// ---------- Rendering ----------
+function renderChats() {
+  $('chats').innerHTML = chats.length
+    ? chats.map((c) => `<button type="button" class="navitem${current?.id === c.id ? ' on' : ''}" data-id="${c.id}"><span class="ellipsis">${esc(c.title)}</span></button>`).join('')
+    : '<div class="muted" style="padding:0 12px;font-size:14px">No chats yet.</div>';
+}
+function renderMessages(typing = false) {
+  $('chat-title').textContent = current?.title || 'New chat';
+  $('chips').hidden = messages.length > 0;
+  $('messages').innerHTML = (messages.length ? '' : `
+      <div class="b"><span class="me"><span></span></span><div class="txt">Hi ${esc(firstName(profile.full_name))}! I know ${esc(company.name)}'s SOPs, process maps and training. What do you need help with?</div></div>`)
+    + messages.map((m) => m.role === 'user'
+      ? `<div class="u">${esc(m.content)}</div>`
+      : `<div class="b"><span class="me"><span></span></span><div class="txt">${fmt(m.content)}</div></div>`).join('')
+    + (typing ? '<div class="b"><span class="me"><span></span></span><div class="txt typing"><span></span><span></span><span></span></div></div>' : '');
+  $('scroller').scrollTop = $('scroller').scrollHeight;
+}
+
+async function loadChats() {
+  const { data } = await supabase.from('chats').select('*').order('created_at', { ascending: false });
+  chats = data || [];
+  renderChats();
+}
+async function openChat(id) {
+  current = chats.find((c) => c.id === id) || null;
+  const { data } = await supabase.from('chat_messages').select('*').eq('chat_id', id).order('id');
+  messages = data || [];
+  renderChats(); renderMessages();
+}
+
+async function send(text) {
+  text = text.trim();
+  if (!text) return;
+  $('input').value = ''; autosize();
+  if (!current) {
+    const { data, error } = await supabase.from('chats').insert({ user_id: profile.id, title: text.length > 40 ? text.slice(0, 40) + '…' : text }).select().single();
+    if (error) return toast('Could not start chat: ' + error.message);
+    current = data; chats.unshift(data); renderChats();
+  }
+  messages.push({ role: 'user', content: text });
+  renderMessages(true);
+  await supabase.from('chat_messages').insert({ chat_id: current.id, role: 'user', content: text });
+  const reply = answer(text);
+  await new Promise((r) => setTimeout(r, 500));
+  messages.push({ role: 'assistant', content: reply });
+  renderMessages();
+  await supabase.from('chat_messages').insert({ chat_id: current.id, role: 'assistant', content: reply });
+}
+
+function autosize() { const t = $('input'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 160) + 'px'; }
+
+$('form').addEventListener('submit', (e) => { e.preventDefault(); send($('input').value); });
+$('input').addEventListener('input', autosize);
+$('input').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send($('input').value); } });
+$('chips').addEventListener('click', (e) => { const c = e.target.closest('.chip'); if (c) send(c.textContent); });
+$('chats').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) openChat(b.dataset.id); });
+$('new').addEventListener('click', () => { current = null; messages = []; renderChats(); renderMessages(); $('input').focus(); });
+$('attach').addEventListener('click', () => toast('File attachments are coming soon.'));
+
+await loadChats();
+renderMessages();
+const q = new URLSearchParams(location.search).get('q');
+if (q) { history.replaceState(null, '', 'chat.html'); send(q); }
+</script>
+</body>
+</html>

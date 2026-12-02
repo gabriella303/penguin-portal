@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Client Portal – Training</title>
+<link rel="icon" href="assets/favicon.png">
+<link rel="stylesheet" href="css/portal.css">
+<style>
+  .navitem { min-height: 44px; }
+  .tick { flex: none; width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 2px solid var(--g300); }
+  .tick.done { background: var(--amber); border: 0; }
+  .video { aspect-ratio: 16 / 9; width: 100%; background: var(--ink); border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; color: var(--g400); font-size: 14px; overflow: hidden; }
+  .video iframe { width: 100%; height: 100%; border: 0; }
+  .rate { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 72px; padding: 8px; border-radius: 12px; cursor: pointer; color: var(--ink); background: #fff; border: 2px solid #fff; }
+  .rate:hover { border-color: var(--ink); }
+  .rate.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .rate b { font-family: var(--display); font-size: 20px; }
+  .rate span { font-size: 12px; line-height: 1.3; }
+  .mat { display: flex; align-items: center; gap: 10px; font-size: 14px; text-decoration: none; }
+  .mat.off { color: var(--g400); pointer-events: none; }
+  @media (max-width: 640px) { .topbar { padding: 16px 20px; } .content { padding: 20px !important; } }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div id="top"></div>
+    <a href="report.html" style="display:flex;flex-direction:column;gap:8px;padding:14px;background:#fff;border:1px solid var(--g200);border-radius:12px;text-decoration:none;color:var(--g700)">
+      <div style="display:flex;justify-content:space-between;font-size:13px"><span style="font-weight:600;color:var(--ink)">Your progress</span><span id="p-count" style="color:var(--g600)"></span></div>
+      <div class="bar" style="height:6px"><span id="p-bar" style="width:0%"></span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px"><span>System knowledge <strong id="p-score" style="color:var(--ink)">–</strong></span><span style="font-weight:600;color:var(--ink)">View report →</span></div>
+    </a>
+    <div id="groups" style="display:flex;flex-direction:column;gap:20px"><div class="muted" style="padding:0 12px;font-size:14px">Loading…</div></div>
+  </aside>
+  <main class="main">
+    <div class="topbar">
+      <div class="crumbs" id="crumbs">Training</div>
+      <a href="report.html" class="btn btn-outline">Knowledge report</a>
+    </div>
+    <div class="content" style="flex:1;padding:32px">
+      <div id="lesson" style="max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:24px"><div class="loading">Loading your training…</div></div>
+    </div>
+  </main>
+</div>
+<script type="module">
+import { supabase, requireUser, esc, sidebarTop, scoreOf, toast } from './js/app.js';
+const $ = (id) => document.getElementById(id);
+$('top').outerHTML = sidebarTop('training');
+
+const { profile } = await requireUser();
+const [{ data: lessons }, { data: mineRows }] = await Promise.all([
+  supabase.from('lessons').select('*').order('sort'),
+  supabase.from('lesson_progress').select('*').eq('user_id', profile.id),
+]);
+const LESSONS = lessons || [];
+const mine = new Map((mineRows || []).map((r) => [r.lesson_id, r]));
+const LABELS = ['Not at all', 'A little', 'Mostly', 'Well', 'Could teach it'];
+const firstOpen = LESSONS.find((l) => !mine.has(l.id));
+let pickedId = new URLSearchParams(location.search).get('id') || firstOpen?.id || LESSONS[0]?.id;
+let rating = null;
+
+function embed(url) {
+  if (!url) return null;
+  let m;
+  if ((m = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([\w-]{11})/))) return `https://www.youtube.com/embed/${m[1]}`;
+  if ((m = url.match(/loom\.com\/(?:share|embed)\/(\w+)/))) return `https://www.loom.com/embed/${m[1]}`;
+  if ((m = url.match(/vimeo\.com\/(\d+)/))) return `https://player.vimeo.com/video/${m[1]}`;
+  if ((m = url.match(/drive\.google\.com\/file\/d\/([\w-]+)/))) return `https://drive.google.com/file/d/${m[1]}/preview`;
+  return url;
+}
+
+function renderProgress() {
+  const done = LESSONS.filter((l) => mine.has(l.id)).length;
+  $('p-count').textContent = `${done} of ${LESSONS.length} done`;
+  $('p-bar').style.width = LESSONS.length ? Math.round(done / LESSONS.length * 100) + '%' : '0%';
+  const s = scoreOf([...mine.values()]);
+  $('p-score').textContent = s === null ? '–' : s + '%';
+}
+
+function renderList() {
+  const cats = [...new Set(LESSONS.map((l) => l.category))];
+  $('groups').innerHTML = cats.length ? cats.map((c) => `
+    <div class="navlist">
+      <div class="group-label">${esc(c)}</div>
+      ${LESSONS.filter((l) => l.category === c).map((l) => `
+        <button type="button" class="navitem${l.id === pickedId ? ' on' : ''}" data-id="${l.id}">
+          <span class="tick${mine.has(l.id) ? ' done' : ''}">${mine.has(l.id) ? '<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#0B0B0C" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17 19 7"></path></svg>' : ''}</span>
+          <span class="ellipsis">${esc(l.title)}</span>
+          <span style="font-size:12px;color:var(--g500);flex:none">${esc(l.length)}</span>
+        </button>`).join('')}
+    </div>`).join('') : '<div class="empty">No lessons yet.</div>';
+}
+
+function renderLesson() {
+  const l = LESSONS.find((x) => x.id === pickedId);
+  if (!l) { $('lesson').innerHTML = '<div class="empty">Your training lessons will appear here once The Penguin Group adds them.</div>'; return; }
+  const prev = mine.get(l.id);
+  rating = prev?.rating ?? null;
+  const vid = embed(l.video_url);
+  $('crumbs').innerHTML = `Training / ${esc(l.category)} / <strong>${esc(l.title)}</strong>`;
+  const mat = (href, label, ext = true) => `<a class="mat${href ? '' : ' off'}" ${href ? `href="${esc(href)}"` : ''} ${ext && href ? 'target="_blank" rel="noopener"' : ''}>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 21h14"></path></svg>${label}${href ? '' : ' <span class="muted" style="font-size:12px">(coming soon)</span>'}</a>`;
+  $('lesson').innerHTML = `
+    <div class="video">${vid ? `<iframe src="${esc(vid)}" title="${esc(l.title)}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>` : `
+      <span style="width:76px;height:76px;border-radius:50%;background:var(--amber);display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="#0B0B0C"><path d="M8 5.5v13l11-6.5z"></path></svg></span>
+      <span>Video coming soon · ${esc(l.length)}</span>`}</div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <h1 style="font-weight:700;font-size:28px;line-height:1.2">${esc(l.title)}</h1>
+      <p style="margin:0;font-size:15px;line-height:1.7;max-width:720px">${esc(l.about)}</p>
+    </div>
+    <section style="display:flex;flex-direction:column;gap:16px;padding:24px;border-radius:16px;background:var(--mint)">
+      <div style="display:flex;flex-direction:column;gap:4px">
+        <h2 style="font-size:18px">${prev ? 'You completed this lesson. Want to update your rating?' : 'Finished this lesson? How well did you understand it?'}</h2>
+        <p style="margin:0;font-size:14px;color:var(--g600)">Your answer goes into your knowledge report, so your implementer knows where to help.</p>
+      </div>
+      <div role="radiogroup" aria-label="Understanding rating" id="ratings" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">
+        ${LABELS.map((lab, i) => `<button type="button" role="radio" class="rate${rating === i + 1 ? ' on' : ''}" aria-checked="${rating === i + 1}" data-r="${i + 1}"><b>${i + 1}</b><span>${lab}</span></button>`).join('')}
+      </div>
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600;color:var(--ink)">Anything still unclear? (optional)
+        <textarea id="note" rows="2" placeholder="e.g. I'm not sure when to use On Hold vs Waiting on Client" style="font:inherit;font-size:14px;font-weight:400;padding:10px 12px;border:1px solid var(--g300);border-radius:10px;background:#fff;resize:vertical">${esc(prev?.note || '')}</textarea>
+      </label>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px">
+        <button type="button" id="complete" class="btn btn-ink">${prev ? 'Update rating' : 'Complete lesson'}</button>
+        <span style="font-size:13px;color:var(--g600)">Lessons rated 1–2 are flagged for your implementer.</span>
+      </div>
+    </section>
+    <div style="display:flex;flex-wrap:wrap;gap:24px">
+      <section style="flex:1 1 320px;display:flex;flex-direction:column;gap:12px;padding:20px;border:1px solid var(--g200);border-radius:16px">
+        <h2 style="font-size:16px">Materials</h2>
+        ${mat(l.guide_url, 'Step-by-step guide (PDF)')}
+        ${mat(l.reference_url, 'Quick reference sheet')}
+        ${mat(l.related_document_id ? 'documents.html?id=' + l.related_document_id : null, 'Related SOP', false)}
+      </section>
+      <section style="flex:1 1 320px;display:flex;flex-direction:column;gap:12px;padding:20px;border-radius:16px;background:var(--cream)">
+        <h2 style="font-size:16px">Stuck on something?</h2>
+        <p style="margin:0;font-size:14px;line-height:1.6">Ask the Penguin Assistant about this lesson and get an answer based on your own system.</p>
+        <a href="chat.html?q=${encodeURIComponent('Help me with: ' + l.title)}" class="btn btn-ink" style="align-self:flex-start;min-height:40px;padding:0 16px">Ask the assistant →</a>
+      </section>
+    </div>`;
+  history.replaceState(null, '', '?id=' + l.id);
+}
+
+$('groups').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-id]');
+  if (!b) return;
+  pickedId = b.dataset.id;
+  renderList(); renderLesson();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
+$('lesson').addEventListener('click', async (e) => {
+  const r = e.target.closest('[data-r]');
+  if (r) {
+    rating = +r.dataset.r;
+    document.querySelectorAll('#ratings .rate').forEach((b) => { const on = +b.dataset.r === rating; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+    return;
+  }
+  if (e.target.closest('#complete')) {
+    if (!rating) return toast('Pick a rating from 1 to 5 first.');
+    const btn = $('complete'); btn.disabled = true;
+    const row = { user_id: profile.id, lesson_id: pickedId, company_id: profile.company_id, rating, note: $('note').value.trim() || null, completed_at: new Date().toISOString() };
+    const { error } = await supabase.from('lesson_progress').upsert(row);
+    btn.disabled = false;
+    if (error) return toast('Could not save: ' + error.message);
+    mine.set(pickedId, row);
+    toast(rating <= 2 ? 'Saved. We\'ve flagged this lesson for your implementer.' : 'Lesson complete. Nice work!');
+    const next = LESSONS.find((l) => !mine.has(l.id));
+    if (next) pickedId = next.id;
+    renderProgress(); renderList(); renderLesson();
+  }
+});
+
+renderProgress(); renderList(); renderLesson();
+</script>
+</body>
+</html>

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Client Portal – Sign in</title>
+<link rel="icon" href="assets/favicon.png">
+<link rel="stylesheet" href="css/portal.css">
+<style>
+  .page { min-height: 100vh; background: var(--cream); display: flex; flex-direction: column; align-items: center; padding: 56px 20px 32px; gap: 32px; }
+  .card { width: 100%; max-width: 440px; background: #fff; border-radius: 24px; box-shadow: 0 18px 48px rgba(11,11,12,0.10); padding: 40px 40px 32px; display: flex; flex-direction: column; gap: 24px; }
+  @media (max-width: 480px) { .card { padding: 28px 22px; } }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 14px; font-weight: 600; color: var(--ink); }
+  .field input { min-height: 48px; padding: 0 14px; border: 1px solid var(--g300); border-radius: 10px; font: inherit; font-size: 15px; color: var(--ink); background: #fff; }
+  .field input:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px rgba(251,175,42,0.45); }
+  .primary { min-height: 48px; border: 0; border-radius: 999px; background: var(--amber); color: var(--ink); font-family: var(--display); font-weight: 600; font-size: 16px; cursor: pointer; }
+  .primary:hover { background: var(--amber-deep); }
+  .primary:disabled { opacity: .6; cursor: wait; }
+  .linkbtn { background: none; border: 0; padding: 0; font-size: 14px; font-weight: 500; color: var(--g600); text-decoration: underline; cursor: pointer; }
+  .msg { font-size: 14px; line-height: 1.5; padding: 10px 14px; border-radius: 10px; }
+  .msg.err { background: var(--pink); color: #A3121F; }
+  .msg.ok { background: var(--mint); color: #0E6B42; }
+</style>
+</head>
+<body>
+<div class="page">
+  <img src="assets/logo-full.png" alt="The Penguin Group" style="height:52px;width:auto;display:block">
+  <main class="card">
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <h1 id="title" style="font-weight:700;font-size:26px;line-height:1.2">Welcome to your client portal<span class="dot">.</span></h1>
+      <p id="subtitle" style="margin:0;font-size:15px;line-height:1.5;color:var(--g600)">Sign in to see your documents, training and system assistant.</p>
+    </div>
+    <form id="form" style="display:flex;flex-direction:column;gap:16px" novalidate>
+      <div class="field" data-modes="signup">
+        <label for="name">Full name</label>
+        <input id="name" autocomplete="name" placeholder="Jane Smith">
+      </div>
+      <div class="field" data-modes="signin signup forgot">
+        <label for="email">Email address</label>
+        <input id="email" type="email" autocomplete="email" placeholder="you@company.com">
+      </div>
+      <div class="field" data-modes="signin signup reset">
+        <label for="password" id="pwlabel">Password</label>
+        <input id="password" type="password" autocomplete="current-password" placeholder="••••••••">
+      </div>
+      <div data-modes="signin" style="display:flex;justify-content:flex-end">
+        <button type="button" class="linkbtn" data-go="forgot">Forgot password?</button>
+      </div>
+      <div id="msg" class="msg" hidden></div>
+      <button class="primary" id="submit" type="submit">Sign in</button>
+      <p data-modes="signin" style="margin:0;font-size:14px;text-align:center;color:var(--g600)">New here? <button type="button" class="linkbtn" data-go="signup">Create an account</button></p>
+      <p data-modes="signup forgot" style="margin:0;font-size:14px;text-align:center;color:var(--g600)">Already have an account? <button type="button" class="linkbtn" data-go="signin">Sign in</button></p>
+    </form>
+    <p style="margin:0;font-size:13px;line-height:1.5;color:var(--g500);text-align:center">Trouble signing in? Email <a href="mailto:info@thepenguin.group">info@thepenguin.group</a></p>
+  </main>
+  <footer style="margin-top:auto;font-size:13px;color:var(--g500);text-align:center">Better systems, Bigger profits<span class="dot" style="font-weight:700">.</span></footer>
+</div>
+
+<script type="module">
+import { supabase } from './js/app.js';
+
+const $ = (id) => document.getElementById(id);
+const COPY = {
+  signin: ['Welcome to your client portal', 'Sign in to see your documents, training and system assistant.', 'Sign in'],
+  signup: ['Create your account', 'Set up your login for the client portal.', 'Create account'],
+  forgot: ['Reset your password', "Enter your email and we'll send you a reset link.", 'Send reset link'],
+  reset: ['Choose a new password', 'Type a new password for your account.', 'Save new password'],
+};
+let mode = 'signin';
+
+function setMode(m) {
+  mode = m;
+  $('title').innerHTML = COPY[m][0] + '<span class="dot">.</span>';
+  $('subtitle').textContent = COPY[m][1];
+  $('submit').textContent = COPY[m][2];
+  $('pwlabel').textContent = m === 'reset' ? 'New password' : 'Password';
+  $('password').autocomplete = m === 'signin' ? 'current-password' : 'new-password';
+  document.querySelectorAll('[data-modes]').forEach((el) => { el.hidden = !el.dataset.modes.split(' ').includes(m); });
+  showMsg('');
+}
+function showMsg(text, ok = false) {
+  $('msg').hidden = !text;
+  $('msg').textContent = text;
+  $('msg').className = 'msg ' + (ok ? 'ok' : 'err');
+}
+document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.go)));
+
+// Already signed in? Go straight to Home (unless they came from a password reset link).
+supabase.auth.onAuthStateChange((event) => { if (event === 'PASSWORD_RECOVERY') setMode('reset'); });
+const isRecovery = location.hash.includes('type=recovery');
+const { data: { session } } = await supabase.auth.getSession();
+if (session && !isRecovery) location.replace('home.html');
+setMode(isRecovery ? 'reset' : 'signin');
+
+$('form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = $('name').value.trim();
+  const email = $('email').value.trim();
+  const password = $('password').value;
+  if (mode !== 'reset' && !/^\S+@\S+\.\S+$/.test(email)) return showMsg('Please enter a valid email address.');
+  if (mode === 'signup' && !name) return showMsg('Please enter your full name.');
+  if (mode !== 'forgot' && password.length < 6) return showMsg('Passwords need at least 6 characters.');
+
+  $('submit').disabled = true;
+  try {
+    if (mode === 'signin') {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      location.replace('home.html');
+    } else if (mode === 'signup') {
+      const { data, error } = await supabase.auth.signUp({
+        email, password,
+        options: { data: { full_name: name }, emailRedirectTo: location.origin + '/home.html' },
+      });
+      if (error) throw error;
+      if (data.session) location.replace('home.html');
+      else { setMode('signin'); showMsg('Account created. Check your email to confirm it, then sign in.', true); }
+    } else if (mode === 'forgot') {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/index.html' });
+      if (error) throw error;
+      showMsg('If that email has an account, a reset link is on its way.', true);
+    } else if (mode === 'reset') {
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
+      location.replace('home.html');
+    }
+  } catch (err) {
+    const m = err.message || 'Something went wrong.';
+    showMsg(/invalid login/i.test(m) ? 'That email and password don\'t match. Try again or reset your password.' : m);
+  } finally {
+    $('submit').disabled = false;
+  }
+});
+</script>
+</body>
+</html>

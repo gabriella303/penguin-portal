@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Client Portal – Knowledge Report</title>
+<link rel="icon" href="assets/favicon.png">
+<link rel="stylesheet" href="css/portal.css">
+<style>
+  .stat { display: flex; flex-direction: column; gap: 6px; padding: 24px; border-radius: 20px; }
+  .stat .l { font-size: 14px; font-weight: 600; color: var(--ink); }
+  .stat .n { font-family: var(--display); font-weight: 800; font-size: 56px; line-height: 1; color: var(--ink); }
+  .stat .s { font-size: 13px; color: var(--g600); }
+  table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 14px; }
+  th { padding: 12px 16px; font-weight: 600; background: var(--g50); text-align: left; color: var(--g600); }
+  td { padding: 14px 16px; border-top: 1px solid var(--g200); }
+  .tag { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .tag.bad { background: var(--pink); color: #A3121F; }
+  .tag.good { background: var(--mint); color: #0E6B42; }
+  .tag.none { background: var(--g100); color: var(--g600); }
+  @media (max-width: 640px) { .topbar { padding: 16px 20px; } .content { padding: 20px !important; } .stat .n { font-size: 44px; } }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div id="top"></div>
+    <a href="training.html" style="display:flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;font-size:14px;font-weight:600;text-decoration:none">← Back to training</a>
+    <div class="navlist">
+      <div class="group-label">On this page</div>
+      <a href="#overview" class="navitem">Overview</a>
+      <a href="#lessons" class="navitem">By lesson</a>
+      <a href="#team" class="navitem">Your team</a>
+      <a href="#implementer" class="navitem">Share with implementer</a>
+    </div>
+  </aside>
+  <main class="main">
+    <div class="topbar">
+      <div class="crumbs">Training / <strong>Knowledge report</strong></div>
+      <div class="actions">
+        <button type="button" id="pdf" class="btn btn-outline">Download PDF</button>
+        <a id="email-top" class="btn btn-amber">Email to implementer</a>
+      </div>
+    </div>
+    <div class="content" style="padding:32px">
+      <div id="report" style="max-width:1040px;margin:0 auto;display:flex;flex-direction:column;gap:32px"><div class="loading">Building your report…</div></div>
+    </div>
+  </main>
+</div>
+<script type="module">
+import { supabase, requireUser, esc, sidebarTop, scoreOf, initials, toast } from './js/app.js';
+const $ = (id) => document.getElementById(id);
+$('top').outerHTML = sidebarTop('training');
+
+const { profile, company } = await requireUser();
+const [{ data: lessons }, { data: progress }, { data: people }] = await Promise.all([
+  supabase.from('lessons').select('id,title').order('sort'),
+  supabase.from('lesson_progress').select('*'),
+  supabase.from('profiles').select('id,full_name,email,weekly_report').order('full_name'),
+]);
+const L = lessons || [], P = progress || [], TEAM = people || [];
+const total = L.length;
+const nameOf = (id) => TEAM.find((p) => p.id === id)?.full_name || 'A teammate';
+const firstOf = (id) => nameOf(id).split(' ')[0];
+
+const mine = P.filter((p) => p.user_id === profile.id);
+const myScore = scoreOf(mine);
+const teamScore = scoreOf(P);
+const rows = L.map((l) => {
+  const all = P.filter((p) => p.lesson_id === l.id);
+  const me = mine.find((p) => p.lesson_id === l.id);
+  const pct = scoreOf(all);
+  return { ...l, me, pct, n: all.length };
+});
+const weak = rows.filter((r) => r.pct !== null && r.pct < 60);
+const notes = P.filter((p) => p.note).map((p) => ({ ...p, lesson: L.find((l) => l.id === p.lesson_id)?.title || '' }));
+const pctTxt = (v) => v === null ? '–' : v + '%';
+const implEmail = company.implementer_email || 'info@thepenguin.group';
+const implName = company.implementer_name || 'Your implementer';
+
+// Plain-text summary for the email to the implementer
+const summary = [
+  `Knowledge report for ${company.name}`, '',
+  `Team knowledge score: ${pctTxt(teamScore)}`,
+  `My knowledge score: ${pctTxt(myScore)} (${mine.length} of ${total} lessons done)`, '',
+  'By lesson:',
+  ...rows.map((r) => `- ${r.title}: team ${pctTxt(r.pct)} (${r.n} rated)${r.pct !== null && r.pct < 60 ? '  << NEEDS ATTENTION' : ''}`), '',
+  ...(notes.length ? ['What the team said was unclear:', ...notes.map((n) => `- "${n.note}" (${firstOf(n.user_id)}, ${n.lesson})`), ''] : []),
+  `Sent from the client portal by ${profile.full_name}.`,
+].join('\n');
+const mailto = `mailto:${implEmail}?subject=${encodeURIComponent('Knowledge report – ' + company.name)}&body=${encodeURIComponent(summary)}`;
+$('email-top').href = mailto;
+$('pdf').addEventListener('click', () => window.print());
+
+$('report').innerHTML = `
+  <div id="overview" style="display:flex;flex-direction:column;gap:6px">
+    <h1 style="font-weight:700;font-size:32px;line-height:1.2">Knowledge report<span class="dot">.</span></h1>
+    <p style="margin:0;font-size:15px;line-height:1.6;color:var(--g600);max-width:720px">How well ${esc(company.name)} knows its new system, based on completed lessons and how each person rated their understanding.</p>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px">
+    <div class="stat" style="background:var(--butter)"><span class="l">Your knowledge score</span><span class="n">${pctTxt(myScore)}</span><span class="s">${myScore === null ? 'Complete a lesson to get your score' : "Average of your ratings on lessons you've completed"}</span></div>
+    <div class="stat" style="background:var(--mint)"><span class="l">Lessons completed</span><span class="n">${mine.length}<span style="font-size:24px;font-weight:600;color:var(--g600)"> of ${total}</span></span>
+      <div style="height:8px;background:#fff;border-radius:4px;margin-top:6px"><div style="height:8px;width:${total ? Math.round(mine.length / total * 100) : 0}%;background:var(--ink);border-radius:4px"></div></div></div>
+    <div class="stat" style="background:var(--lavender)"><span class="l">Team knowledge score</span><span class="n">${pctTxt(teamScore)}</span><span class="s">${weak.length ? `${weak.length} topic${weak.length > 1 ? 's' : ''} need${weak.length > 1 ? '' : 's'} attention` : 'No topics flagged'}</span></div>
+  </div>
+  <section id="lessons" style="display:flex;flex-direction:column;gap:12px">
+    <h2 style="font-size:20px">By lesson</h2>
+    <div style="overflow-x:auto;border:1px solid var(--g200);border-radius:16px">
+      <table>
+        <thead><tr><th>Lesson</th><th>You</th><th style="width:220px">Team understanding</th><th>Status</th></tr></thead>
+        <tbody>${rows.map((r) => {
+          const bad = r.pct !== null && r.pct < 60;
+          return `<tr>
+            <td style="color:var(--ink);font-weight:500"><a href="training.html?id=${r.id}" style="text-decoration:none">${esc(r.title)}</a></td>
+            <td>${r.me ? r.me.rating + ' / 5' : 'Not yet'}</td>
+            <td><div style="display:flex;align-items:center;gap:10px"><div style="flex:1;height:8px;background:var(--g100);border-radius:4px"><div style="height:8px;border-radius:4px;width:${r.pct ?? 0}%;background:${bad ? 'var(--red)' : 'var(--ink)'}"></div></div><span style="width:36px;text-align:right">${pctTxt(r.pct)}</span></div></td>
+            <td>${r.pct === null ? '<span class="tag none">Not started</span>' : bad ? '<span class="tag bad">Needs attention</span>' : '<span class="tag good">On track</span>'}</td>
+          </tr>`; }).join('')}</tbody>
+      </table>
+    </div>
+    ${notes.length ? `<div style="display:flex;flex-direction:column;gap:8px;padding:16px 20px;border-radius:16px;background:var(--pink)">
+      <span style="font-size:14px;font-weight:600;color:var(--ink)">What the team said was unclear</span>
+      ${notes.map((n) => `<span style="font-size:14px;line-height:1.6">"${esc(n.note)}" – ${esc(firstOf(n.user_id))}, ${esc(n.lesson)}</span>`).join('')}
+    </div>` : ''}
+  </section>
+  <section id="team" style="display:flex;flex-direction:column;gap:12px">
+    <h2 style="font-size:20px">Your team</h2>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+      ${TEAM.map((p) => {
+        const theirs = P.filter((x) => x.user_id === p.id);
+        const s = scoreOf(theirs);
+        return `<div style="display:flex;flex-direction:column;gap:12px;padding:18px;border:1px solid var(--g200);border-radius:16px">
+          <div style="display:flex;align-items:center;gap:10px">
+            <span class="avatar">${esc(initials(p.full_name))}</span>
+            <div style="display:flex;flex-direction:column;min-width:0"><span style="font-weight:600;color:var(--ink);font-size:14px">${esc(p.full_name)}${p.id === profile.id ? ' (you)' : ''}</span><span style="font-size:12px;color:var(--g500)">${theirs.length} of ${total} lessons</span></div>
+            <span style="margin-left:auto;font-family:var(--display);font-weight:700;font-size:20px;color:var(--ink)">${pctTxt(s)}</span>
+          </div>
+          <div style="height:6px;background:var(--g100);border-radius:3px"><div style="height:6px;border-radius:3px;width:${s ?? 0}%;background:${s !== null && s < 60 ? 'var(--red)' : 'var(--amber)'}"></div></div>
+        </div>`; }).join('')}
+    </div>
+  </section>
+  <section id="implementer" class="no-print" style="display:flex;flex-wrap:wrap;gap:24px;align-items:center;padding:24px;border-radius:20px;background:var(--lavender)">
+    <div style="flex:1 1 360px;display:flex;flex-direction:column;gap:6px">
+      <h2 style="font-size:20px">Share with your implementer</h2>
+      <p style="margin:0;font-size:14px;line-height:1.6">${esc(implName)} at The Penguin Group built your system. Sending this report shows them where your team is getting stuck, so they can follow up with extra training or fixes.</p>
+      <span style="font-size:13px;color:var(--g600)">Sends to ${esc(implEmail)}</span>
+    </div>
+    <div style="flex:0 1 auto;display:flex;flex-direction:column;gap:12px">
+      <label style="display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink)"><input type="checkbox" id="weekly" ${profile.weekly_report !== false ? 'checked' : ''} style="width:18px;height:18px;accent-color:#0B0B0C">Send automatically every Friday</label>
+      <a href="${mailto}" class="btn btn-ink">Email report now</a>
+    </div>
+  </section>`;
+
+$('weekly').addEventListener('change', async (e) => {
+  const { error } = await supabase.from('profiles').update({ weekly_report: e.target.checked }).eq('id', profile.id);
+  toast(error ? 'Could not save: ' + error.message : e.target.checked ? 'Weekly report turned on.' : 'Weekly report turned off.');
+});
+</script>
+</body>
+</html>
