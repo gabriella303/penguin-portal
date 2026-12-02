@@ -38,7 +38,30 @@ export async function requireUser() {
     const { data } = await supabase.from('companies').select('*').eq('id', profile.company_id).maybeSingle();
     company = data;
   }
-  return { user, profile, company: company || { name: 'Your company' } };
+  const ctx = { user, profile, company: company || { name: 'Your company' }, isAdmin: profile.role === 'admin' };
+  if (ctx.isAdmin) mountAdminControls(ctx);
+  return ctx;
+}
+
+// Admins get an organisation switcher and a "Manage content" link wherever the page has room for them.
+async function mountAdminControls(ctx) {
+  const { data: companies = [] } = await supabase.from('companies').select('id,name').order('name');
+  const box = document.createElement('div');
+  box.className = 'admin-box';
+  box.innerHTML = `
+    <label class="admin-label" for="org-switch">Viewing as admin</label>
+    <select id="org-switch" class="admin-select">
+      ${(companies || []).map((c) => `<option value="${c.id}"${c.id === ctx.profile.company_id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}
+    </select>
+    <a href="manage.html" class="admin-link">⚙ Manage content &amp; users</a>`;
+  const slot = document.getElementById('admin-slot') || document.querySelector('.sidebar nav.sections');
+  if (!slot) return;
+  if (slot.id === 'admin-slot') slot.replaceWith(box); else slot.after(box);
+  box.querySelector('#org-switch').addEventListener('change', async (e) => {
+    const { error } = await supabase.from('profiles').update({ company_id: e.target.value }).eq('id', ctx.profile.id);
+    if (error) return toast('Could not switch: ' + error.message);
+    location.reload();
+  });
 }
 
 export async function signOut() {
