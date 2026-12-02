@@ -15,8 +15,14 @@ A client portal where each client signs in and sees their own documents, trainin
 | `training.html` | Video lessons, 1–5 understanding rating and notes |
 | `chat.html` | Penguin Assistant, which answers from the client's own documents and lessons |
 | `report.html` | Knowledge report: personal, lesson and team scores, plus email to implementer |
+| `manage.html` | Admins only: add, edit and delete documents and lessons, add organisations, and set each person's organisation and access level |
 
-## Adding content for a client (Supabase > Table Editor)
+## Access levels
+- **Client user**: sees only their own organisation.
+- **Admin**: gets a "Viewing as admin" switcher to open any organisation, plus **Manage content & users**.
+
+## Adding content for a client
+Admins can do all of this from **Manage** in the portal. It can also be done in Supabase > Table Editor:
 - **companies**: one row per client (name, implementer email, Drive folder link)
 - **documents**: title, category (`SOPs` / `Process maps` / `System guides`), purpose, `drive_url` (paste the Google Doc link)
 - **lessons**: title, category, length, about, `video_url` (YouTube, Loom, Vimeo or Drive link)
@@ -25,4 +31,4 @@ A client portal where each client signs in and sees their own documents, trainin
 New sign-ups land in **Demo Client Co** by default.
 
 ## Database
-`supabase/setup.sql` creates every table, the access rules and the sample content.
+`supabase/setup.sql` creates every table, the access rules and the sample content. `supabase/002_admin_and_mountview.sql` adds admin access levels and the Mountview Group client.

@@ -73,8 +73,8 @@ $('top').outerHTML = sidebarTop('chat');
 
 const { profile, company } = await requireUser();
 const [{ data: docs }, { data: lessons }] = await Promise.all([
-  supabase.from('documents').select('id,title,category,purpose'),
-  supabase.from('lessons').select('id,title,category,about,length'),
+  supabase.from('documents').select('id,title,category,purpose').eq('company_id', profile.company_id),
+  supabase.from('lessons').select('id,title,category,about,length').eq('company_id', profile.company_id),
 ]);
 
 let chats = [];

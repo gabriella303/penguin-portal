@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Client Portal – Manage</title>
+<link rel="icon" href="assets/favicon.png">
+<link rel="stylesheet" href="css/portal.css">
+<style>
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tab { min-height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--g200); background: #fff; font-size: 14px; font-weight: 600; cursor: pointer; color: var(--g700); }
+  .tab.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .card { border: 1px solid var(--g200); border-radius: 16px; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { padding: 12px 14px; background: var(--g50); text-align: left; color: var(--g600); font-weight: 600; white-space: nowrap; }
+  td { padding: 12px 14px; border-top: 1px solid var(--g200); vertical-align: top; }
+  td .sub { font-size: 12px; color: var(--g500); margin-top: 2px; }
+  .row-actions { display: flex; gap: 6px; justify-content: flex-end; }
+  .mini { min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--g300); background: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .mini:hover { border-color: var(--ink); }
+  .mini.danger { color: #A3121F; }
+  .mini.danger:hover { border-color: var(--red); }
+  .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .pill.yes { background: var(--mint); color: #0E6B42; }
+  .pill.no { background: var(--g100); color: var(--g600); }
+  dialog { border: 0; border-radius: 20px; padding: 0; width: min(640px, 94vw); box-shadow: 0 18px 48px rgba(11,11,12,0.25); }
+  dialog::backdrop { background: rgba(11,11,12,0.45); }
+  .form { display: flex; flex-direction: column; gap: 14px; padding: 28px; }
+  .form h2 { font-size: 20px; }
+  .f { display: flex; flex-direction: column; gap: 6px; }
+  .f label { font-size: 13px; font-weight: 600; color: var(--ink); }
+  .f input, .f select, .f textarea { min-height: 42px; padding: 8px 12px; border: 1px solid var(--g300); border-radius: 10px; font: inherit; font-size: 14px; color: var(--ink); background: #fff; }
+  .f textarea { min-height: 80px; resize: vertical; }
+  .f .hint { font-size: 12px; color: var(--g500); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+  .form-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 6px; }
+  select.inline { min-height: 34px; border: 1px solid var(--g300); border-radius: 8px; padding: 0 8px; font: inherit; font-size: 13px; background: #fff; }
+  @media (max-width: 640px) { .topbar { padding: 16px 20px; } .content { padding: 20px !important; } }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div id="top"></div>
+    <div class="navlist">
+      <div class="group-label">Manage</div>
+      <button type="button" class="navitem" data-tab="documents">Documents</button>
+      <button type="button" class="navitem" data-tab="lessons">Training</button>
+      <button type="button" class="navitem" data-tab="orgs">Organisations</button>
+      <button type="button" class="navitem" data-tab="people">People &amp; access</button>
+    </div>
+  </aside>
+  <main class="main">
+    <div class="topbar">
+      <div class="crumbs">Admin / <strong id="crumb">Manage</strong></div>
+      <div class="actions"><button type="button" id="add" class="btn btn-amber">+ Add</button></div>
+    </div>
+    <div class="content" style="padding:32px">
+      <div style="max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:20px">
+        <div>
+          <h1 id="title" style="font-weight:700;font-size:30px;line-height:1.2">Manage<span class="dot">.</span></h1>
+          <p id="subtitle" style="margin:6px 0 0;font-size:15px;color:var(--g600)"></p>
+        </div>
+        <div class="tabs" id="tabs">
+          <button class="tab" data-tab="documents">Documents</button>
+          <button class="tab" data-tab="lessons">Training</button>
+          <button class="tab" data-tab="orgs">Organisations</button>
+          <button class="tab" data-tab="people">People &amp; access</button>
+        </div>
+        <div id="panel"><div class="loading">Loading…</div></div>
+      </div>
+    </div>
+  </main>
+</div>
+<dialog id="dlg"><form class="form" id="form" method="dialog"></form></dialog>
+
+<script type="module">
+import { supabase, requireUser, esc, sidebarTop, toast, fmtDate } from './js/app.js';
+const $ = (id) => document.getElementById(id);
+$('top').outerHTML = sidebarTop('');
+
+const ctx = await requireUser();
+if (!ctx.isAdmin) { location.replace('home.html'); throw new Error('not admin'); }
+const ORG = ctx.profile.company_id;
+const orgName = ctx.company.name;
+
+let tab = new URLSearchParams(location.search).get('tab') || 'documents';
+let docs = [], lessons = [], orgs = [], people = [];
+
+async function load() {
+  const [d, l, o, p] = await Promise.all([
+    supabase.from('documents').select('*').eq('company_id', ORG).order('sort'),
+    supabase.from('lessons').select('*').eq('company_id', ORG).order('sort'),
+    supabase.from('companies').select('*').order('name'),
+    supabase.from('profiles').select('*').order('full_name'),
+  ]);
+  docs = d.data || []; lessons = l.data || []; orgs = o.data || []; people = p.data || [];
+}
+
+const DOC_CATS = ['SOPs', 'Process maps', 'System guides'];
+const catOptions = (list, current) => {
+  const all = [...new Set([...list, current].filter(Boolean))];
+  return all.map((c) => `<option${c === current ? ' selected' : ''}>${esc(c)}</option>`).join('') + '<option value="__new">+ New category…</option>';
+};
+const linkCell = (url, label) => url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${label}</a>` : '<span class="pill no">Not linked</span>';
+
+// ---------- Panels ----------
+const PANELS = {
+  documents: {
+    title: 'Documents', sub: () => `SOPs, process maps and guides shown to ${orgName}. Paste the Google Drive link from the client's folder.`,
+    add: 'Add document',
+    render: () => docs.length ? `<div class="card" style="overflow-x:auto"><table>
+      <thead><tr><th>Title</th><th>Category</th><th>Drive link</th><th>Updated</th><th></th></tr></thead>
+      <tbody>${docs.map((d) => `<tr>
+        <td><strong style="color:var(--ink)">${esc(d.title)}</strong><div class="sub">${esc((d.purpose || '').slice(0, 110))}${(d.purpose || '').length > 110 ? '…' : ''}</div></td>
+        <td>${esc(d.category)}</td><td>${linkCell(d.drive_url, 'Open')}</td><td style="white-space:nowrap">${esc(fmtDate(d.updated_on))}</td>
+        <td><div class="row-actions"><button class="mini" data-edit="${d.id}">Edit</button><button class="mini danger" data-del="${d.id}">Delete</button></div></td>
+      </tr>`).join('')}</tbody></table></div>` : `<div class="empty">No documents for ${esc(orgName)} yet. Click <strong>+ Add</strong>.</div>`,
+  },
+  lessons: {
+    title: 'Training', sub: () => `Lessons and videos for ${orgName}. Video links can be Google Drive, YouTube, Loom or Vimeo.`,
+    add: 'Add lesson',
+    render: () => lessons.length ? `<div class="card" style="overflow-x:auto"><table>
+      <thead><tr><th>Lesson</th><th>Module</th><th>Length</th><th>Video</th><th></th></tr></thead>
+      <tbody>${lessons.map((l) => `<tr>
+        <td><strong style="color:var(--ink)">${esc(l.title)}</strong><div class="sub">${esc((l.about || '').slice(0, 100))}${(l.about || '').length > 100 ? '…' : ''}</div></td>
+        <td>${esc(l.category)}</td><td style="white-space:nowrap">${esc(l.length)}</td><td>${linkCell(l.video_url, 'Watch')}</td>
+        <td><div class="row-actions"><button class="mini" data-edit="${l.id}">Edit</button><button class="mini danger" data-del="${l.id}">Delete</button></div></td>
+      </tr>`).join('')}</tbody></table></div>` : `<div class="empty">No lessons for ${esc(orgName)} yet. Click <strong>+ Add</strong>.</div>`,
+  },
+  orgs: {
+    title: 'Organisations', sub: () => 'Every client using the portal. Use the switcher in the sidebar to view the portal as one of them.',
+    add: 'Add organisation',
+    render: () => `<div class="card" style="overflow-x:auto"><table>
+      <thead><tr><th>Organisation</th><th>Implementer</th><th>Drive folder</th><th>People</th><th></th></tr></thead>
+      <tbody>${orgs.map((o) => `<tr>
+        <td><strong style="color:var(--ink)">${esc(o.name)}</strong>${o.id === ORG ? ' <span class="pill yes">Viewing</span>' : ''}</td>
+        <td>${esc(o.implementer_name || '–')}<div class="sub">${esc(o.implementer_email || '')}</div></td>
+        <td>${linkCell(o.drive_folder_url, 'Open folder')}</td>
+        <td>${people.filter((p) => p.company_id === o.id).length}</td>
+        <td><div class="row-actions"><button class="mini" data-edit="${o.id}">Edit</button></div></td>
+      </tr>`).join('')}</tbody></table></div>`,
+  },
+  people: {
+    title: 'People & access', sub: () => 'Everyone who has signed up. New sign-ups land in Demo Client Co, so move them to their organisation here. Admins can switch between all organisations and manage content.',
+    add: null,
+    render: () => `<div class="card" style="overflow-x:auto"><table>
+      <thead><tr><th>Name</th><th>Organisation</th><th>Access</th><th>Joined</th></tr></thead>
+      <tbody>${people.map((p) => `<tr>
+        <td><strong style="color:var(--ink)">${esc(p.full_name)}</strong>${p.id === ctx.profile.id ? ' <span class="pill yes">You</span>' : ''}<div class="sub">${esc(p.email)}</div></td>
+        <td><select class="inline" data-person="${p.id}" data-field="company_id">${orgs.map((o) => `<option value="${o.id}"${o.id === p.company_id ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}</select></td>
+        <td><select class="inline" data-person="${p.id}" data-field="role"${p.id === ctx.profile.id ? ' disabled title="You can\'t remove your own admin access"' : ''}>
+          <option value="client"${p.role === 'client' ? ' selected' : ''}>Client user</option>
+          <option value="admin"${p.role === 'admin' ? ' selected' : ''}>Admin</option></select></td>
+        <td style="white-space:nowrap">${esc(fmtDate(p.created_at))}</td>
+      </tr>`).join('')}</tbody></table></div>`,
+  },
+};
+
+function render() {
+  const P = PANELS[tab];
+  $('title').innerHTML = esc(P.title) + '<span class="dot">.</span>';
+  $('crumb').textContent = P.title;
+  $('subtitle').textContent = P.sub();
+  $('add').hidden = !P.add;
+  if (P.add) $('add').textContent = '+ ' + P.add;
+  document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle(b.classList.contains('tab') ? 'on' : 'on', b.dataset.tab === tab));
+  $('panel').innerHTML = P.render();
+  history.replaceState(null, '', '?tab=' + tab);
+}
+
+// ---------- Forms ----------
+function field(name, label, value = '', { type = 'text', hint = '', required = false, options = null, textarea = false } = {}) {
+  const v = esc(value ?? '');
+  let input;
+  if (options) input = `<select name="${name}">${options}</select>`;
+  else if (textarea) input = `<textarea name="${name}"${required ? ' required' : ''}>${v}</textarea>`;
+  else input = `<input name="${name}" type="${type}" value="${v}"${required ? ' required' : ''}>`;
+  return `<div class="f"><label>${label}${required ? ' *' : ''}</label>${input}${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
+}
+
+function openForm(kind, row = {}) {
+  let html = '';
+  if (kind === 'documents') {
+    html = `<h2>${row.id ? 'Edit' : 'Add'} document</h2>
+      ${field('title', 'Title', row.title, { required: true })}
+      <div class="grid2">
+        ${field('category', 'Category', '', { options: catOptions([...DOC_CATS, ...docs.map((d) => d.category)], row.category || 'SOPs') })}
+        ${field('version', 'Version', row.version || '1.0')}
+      </div>
+      ${field('purpose', 'What is it for? (shown as "Purpose")', row.purpose, { textarea: true })}
+      ${field('drive_url', 'Google Drive link', row.drive_url, { hint: 'Open the file in the client\'s Drive folder, click Share → Copy link, and paste it here.' })}
+      <div class="grid2">
+        ${field('updated_on', 'Last updated', row.updated_on || new Date().toISOString().slice(0, 10), { type: 'date' })}
+        ${field('sort', 'Order in list', row.sort ?? (docs.length + 1), { type: 'number' })}
+      </div>`;
+  } else if (kind === 'lessons') {
+    html = `<h2>${row.id ? 'Edit' : 'Add'} lesson</h2>
+      ${field('title', 'Title', row.title, { required: true })}
+      <div class="grid2">
+        ${field('category', 'Module', '', { options: catOptions(lessons.map((l) => l.category), row.category || lessons[0]?.category || 'Getting started') })}
+        ${field('length', 'Length', row.length, { hint: 'e.g. 4 min' })}
+      </div>
+      ${field('about', 'What does it cover?', row.about, { textarea: true })}
+      ${field('video_url', 'Video link', row.video_url, { hint: 'Google Drive, YouTube, Loom or Vimeo link.' })}
+      ${field('guide_url', 'Step-by-step guide link (optional)', row.guide_url)}
+      <div class="grid2">
+        ${field('related_document_id', 'Related document', '', { options: '<option value="">None</option>' + docs.map((d) => `<option value="${d.id}"${d.id === row.related_document_id ? ' selected' : ''}>${esc(d.title)}</option>`).join('') })}
+        ${field('sort', 'Order in list', row.sort ?? (lessons.length + 1), { type: 'number' })}
+      </div>`;
+  } else if (kind === 'orgs') {
+    html = `<h2>${row.id ? 'Edit' : 'Add'} organisation</h2>
+      ${field('name', 'Organisation name', row.name, { required: true })}
+      <div class="grid2">
+        ${field('implementer_name', 'Implementer name', row.implementer_name)}
+        ${field('implementer_email', 'Implementer email', row.implementer_email, { type: 'email' })}
+      </div>
+      ${field('drive_folder_url', 'Client Google Drive folder', row.drive_folder_url, { hint: 'The client\'s folder in the shared drive.' })}`;
+  }
+  $('form').innerHTML = html + `<div class="form-actions"><button type="button" class="btn btn-outline" id="cancel">Cancel</button><button type="submit" class="btn btn-ink" style="min-height:40px">Save</button></div>`;
+  $('form').dataset.kind = kind;
+  $('form').dataset.id = row.id || '';
+  $('form').querySelectorAll('select').forEach((s) => s.addEventListener('change', () => {
+    if (s.value !== '__new') return;
+    const name = prompt('Name of the new category');
+    if (name) { s.insertAdjacentHTML('afterbegin', `<option selected>${esc(name)}</option>`); s.value = name; } else s.selectedIndex = 0;
+  }));
+  $('cancel').onclick = () => $('dlg').close();
+  $('dlg').showModal();
+}
+
+$('form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const kind = e.target.dataset.kind, id = e.target.dataset.id;
+  const data = Object.fromEntries(new FormData(e.target).entries());
+  for (const k in data) if (data[k] === '') data[k] = null;
+  if (data.sort != null) data.sort = +data.sort;
+  const table = kind === 'orgs' ? 'companies' : kind;
+  if (kind !== 'orgs') data.company_id = ORG;
+  const q = id ? supabase.from(table).update(data).eq('id', id) : supabase.from(table).insert(data);
+  const { error } = await q;
+  if (error) return toast('Could not save: ' + error.message);
+  $('dlg').close();
+  toast('Saved.');
+  await load(); render();
+});
+
+// ---------- Events ----------
+document.addEventListener('click', async (e) => {
+  const t = e.target.closest('[data-tab]');
+  if (t) { tab = t.dataset.tab; render(); return; }
+  const ed = e.target.closest('[data-edit]');
+  if (ed) {
+    const list = { documents: docs, lessons, orgs }[tab];
+    return openForm(tab, list.find((r) => r.id === ed.dataset.edit));
+  }
+  const del = e.target.closest('[data-del]');
+  if (del) {
+    const list = tab === 'documents' ? docs : lessons;
+    const row = list.find((r) => r.id === del.dataset.del);
+    if (!confirm(`Delete "${row.title}"? This can't be undone.`)) return;
+    const { error } = await supabase.from(tab).delete().eq('id', row.id);
+    if (error) return toast('Could not delete: ' + error.message);
+    toast('Deleted.');
+    await load(); render();
+  }
+});
+$('add').addEventListener('click', () => openForm(tab));
+$('panel').addEventListener('change', async (e) => {
+  const s = e.target.closest('[data-person]');
+  if (!s) return;
+  const { error } = await supabase.from('profiles').update({ [s.dataset.field]: s.value }).eq('id', s.dataset.person);
+  if (error) { toast('Could not save: ' + error.message); return; }
+  toast(s.dataset.field === 'role' ? 'Access updated.' : 'Organisation updated.');
+  await load(); render();
+});
+
+await load();
+render();
+</script>
+</body>
+</html>

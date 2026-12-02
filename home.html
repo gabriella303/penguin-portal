@@ -20,7 +20,8 @@
 <div style="min-height:100vh;display:flex;flex-direction:column">
   <header class="top" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:20px 40px;border-bottom:1px solid var(--g200)">
     <a href="home.html" style="display:flex"><img src="assets/logo-full.png" alt="The Penguin Group" style="height:40px;width:auto;display:block"></a>
-    <div style="display:flex;align-items:center;gap:12px">
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+      <span id="admin-slot"></span>
       <span id="company" style="font-size:14px;color:var(--g600)"></span>
       <span id="avatar" class="avatar"></span>
       <a href="#" data-signout style="font-size:14px;font-weight:500;color:var(--g600)">Sign out</a>
@@ -80,8 +81,8 @@ $('hello').innerHTML = `Welcome back, ${esc(firstName(profile.full_name))}<span 
 $('intro').textContent = `Everything we built for ${company.name} lives here. Pick where you want to go.`;
 
 const [{ data: lessons = [] }, { data: progress = [] }] = await Promise.all([
-  supabase.from('lessons').select('id'),
-  supabase.from('lesson_progress').select('user_id, rating'),
+  supabase.from('lessons').select('id').eq('company_id', profile.company_id),
+  supabase.from('lesson_progress').select('user_id, rating').eq('company_id', profile.company_id),
 ]);
 const mine = (progress || []).filter((p) => p.user_id === profile.id);
 const total = (lessons || []).length;

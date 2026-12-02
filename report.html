@@ -54,9 +54,9 @@ $('top').outerHTML = sidebarTop('training');
 
 const { profile, company } = await requireUser();
 const [{ data: lessons }, { data: progress }, { data: people }] = await Promise.all([
-  supabase.from('lessons').select('id,title').order('sort'),
-  supabase.from('lesson_progress').select('*'),
-  supabase.from('profiles').select('id,full_name,email,weekly_report').order('full_name'),
+  supabase.from('lessons').select('id,title').eq('company_id', profile.company_id).order('sort'),
+  supabase.from('lesson_progress').select('*').eq('company_id', profile.company_id),
+  supabase.from('profiles').select('id,full_name,email,weekly_report').eq('company_id', profile.company_id).order('full_name'),
 ]);
 const L = lessons || [], P = progress || [], TEAM = people || [];
 const total = L.length;

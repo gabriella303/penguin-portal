@@ -44,8 +44,8 @@ import { supabase, requireUser, esc, fmtDate, sidebarTop } from './js/app.js';
 const $ = (id) => document.getElementById(id);
 $('top').outerHTML = sidebarTop('documents');
 
-const { company } = await requireUser();
-const { data: docs = [], error } = await supabase.from('documents').select('*').order('sort');
+const { profile, company } = await requireUser();
+const { data: docs = [], error } = await supabase.from('documents').select('*').eq('company_id', profile.company_id).order('sort');
 const ORDER = ['SOPs', 'Process maps', 'System guides'];
 let pickedId = new URLSearchParams(location.search).get('id') || docs?.[0]?.id;
 

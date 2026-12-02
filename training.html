@@ -50,8 +50,8 @@ $('top').outerHTML = sidebarTop('training');
 
 const { profile } = await requireUser();
 const [{ data: lessons }, { data: mineRows }] = await Promise.all([
-  supabase.from('lessons').select('*').order('sort'),
-  supabase.from('lesson_progress').select('*').eq('user_id', profile.id),
+  supabase.from('lessons').select('*').eq('company_id', profile.company_id).order('sort'),
+  supabase.from('lesson_progress').select('*').eq('user_id', profile.id).eq('company_id', profile.company_id),
 ]);
 const LESSONS = lessons || [];
 const mine = new Map((mineRows || []).map((r) => [r.lesson_id, r]));
