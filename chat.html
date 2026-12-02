@@ -74,7 +74,7 @@ $('top').outerHTML = sidebarTop('chat');
 const { profile, company } = await requireUser();
 const [{ data: docs }, { data: lessons }] = await Promise.all([
   supabase.from('documents').select('id,title,category,purpose').eq('company_id', profile.company_id),
-  supabase.from('lessons').select('id,title,category,about,length').eq('company_id', profile.company_id),
+  supabase.from('lessons').select('id,title,category,about,length,transcript').eq('company_id', profile.company_id),
 ]);
 
 let chats = [];
@@ -103,15 +103,23 @@ function answer(question) {
   };
   const hits = [
     ...(docs || []).map((d) => ({ kind: 'doc', item: d, s: score(d.title, d.purpose + ' ' + d.category) })),
-    ...(lessons || []).map((l) => ({ kind: 'lesson', item: l, s: score(l.title, l.about + ' ' + l.category) })),
+    ...(lessons || []).map((l) => ({ kind: 'lesson', item: l, s: score(l.title, l.about + ' ' + l.category + ' ' + (l.transcript || '')) })),
   ].filter((h) => h.s > 0).sort((a, b) => b.s - a.s).slice(0, 3);
 
   if (!hits.length)
     return `I couldn't find that in ${company.name}'s documents or training yet.\n\nYour implementer can help: email [${company.implementer_email || 'info@thepenguin.group'}](mailto:${company.implementer_email || 'info@thepenguin.group'}) and mention what you were trying to do.`;
 
+  // The single transcript step that best matches the question
+  const bestStep = (t) => {
+    if (!t) return null;
+    const steps = t.split('\n').map((s) => s.replace(/^\d+\.\s*/, '')).filter(Boolean);
+    let best = null, bs = 0;
+    for (const s of steps) { const w = words(s).map(stem); const v = q.filter((x) => w.includes(x)).length; if (v > bs) { bs = v; best = s; } }
+    return bs >= 2 ? best : null;
+  };
   const line = (h) => h.kind === 'doc'
     ? `**[${h.item.title}](documents.html?id=${h.item.id})** (${h.item.category}): ${h.item.purpose}`
-    : `**[${h.item.title}](training.html?id=${h.item.id})** (${h.item.length} lesson): ${h.item.about}`;
+    : `**[${h.item.title}](training.html?id=${h.item.id})** (${h.item.length} lesson): ${h.item.about}` + (bestStep(h.item.transcript) ? `\n   In the video: "${bestStep(h.item.transcript)}"` : '');
   const [top, ...rest] = hits;
   let out = `The best place to look is ${line(top)}`;
   if (rest.length) out += `\n\nAlso useful:\n${rest.map((h) => '• ' + line(h)).join('\n')}`;

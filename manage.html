@@ -202,6 +202,7 @@ function openForm(kind, row = {}) {
         ${field('length', 'Length', row.length, { hint: 'e.g. 4 min' })}
       </div>
       ${field('about', 'What does it cover?', row.about, { textarea: true })}
+      ${field('transcript', 'Transcript (one step per line)', row.transcript, { textarea: true, hint: 'Shown under the video as a collapsible transcript, and searched by the Penguin Assistant.' })}
       ${field('video_url', 'Video link', row.video_url, { hint: 'Google Drive, YouTube, Loom or Vimeo link.' })}
       ${field('guide_url', 'Step-by-step guide link (optional)', row.guide_url)}
       <div class="grid2">
