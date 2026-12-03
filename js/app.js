@@ -40,6 +40,7 @@ export async function requireUser() {
   }
   const ctx = { user, profile, company: company || { name: 'Your company' }, isAdmin: profile.role === 'admin' };
   if (ctx.isAdmin) mountAdminControls(ctx);
+  showUnread(ctx).catch(() => {});
   return ctx;
 }
 
@@ -127,6 +128,7 @@ const ICONS = {
   documents: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path><path d="M8 13h8"></path><path d="M8 17h5"></path>',
   training: '<rect x="2" y="5" width="20" height="14" rx="3"></rect><path d="M10 9.5v5l4.5-2.5z"></path>',
   settings: '<circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>',
+  messages: '<path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"></path><circle cx="8" cy="11" r="1"></circle><circle cx="12" cy="11" r="1"></circle><circle cx="16" cy="11" r="1"></circle>',
   chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path><path d="M8 9h8"></path><path d="M8 13h5"></path>',
 };
 export const icon = (name, size = 20, stroke = 'currentColor') =>
@@ -134,7 +136,7 @@ export const icon = (name, size = 20, stroke = 'currentColor') =>
 
 // Logo + the four section buttons at the top of the sidebar.
 export function sidebarTop(active) {
-  const tint = { documents: 'var(--lavender)', training: 'var(--mint)', chat: 'var(--butter)' };
+  const tint = { documents: 'var(--lavender)', training: 'var(--mint)', chat: 'var(--butter)', messages: 'var(--pink)' };
   const link = (key, href, label) =>
     `<a href="${href}" aria-label="${label}" title="${label}"${active === key ? ` aria-current="page" style="background:${tint[key]}"` : ''}>${icon(key)}</a>`;
   return `
@@ -147,7 +149,32 @@ export function sidebarTop(active) {
       ${link('documents', 'documents.html', 'Documents')}
       ${link('training', 'training.html', 'Training')}
       ${link('chat', 'chat.html', 'Penguin Assistant')}
+      ${link('messages', 'messages.html', 'Chat to Penguin')}
     </nav>`;
+}
+
+// How many conversations have a reply from the other side since this person last opened them.
+export async function unreadCount(ctx) {
+  let q = supabase.from('conversations').select('id,last_message_at,last_sender_role');
+  if (!ctx.isAdmin) q = q.eq('company_id', ctx.profile.company_id);
+  const [{ data: convs, error }, { data: reads }] = await Promise.all([
+    q, supabase.from('conversation_reads').select('conversation_id,last_read_at').eq('user_id', ctx.profile.id),
+  ]);
+  if (error) return 0;   // messages not set up yet
+  const seen = new Map((reads || []).map((r) => [r.conversation_id, r.last_read_at]));
+  const mySide = ctx.isAdmin ? 'team' : 'client';
+  return (convs || []).filter((c) => c.last_sender_role && c.last_sender_role !== mySide
+    && (!seen.has(c.id) || new Date(c.last_message_at) > new Date(seen.get(c.id)))).length;
+}
+
+// Red number on the Chat to Penguin button
+export async function showUnread(ctx) {
+  const n = await unreadCount(ctx);
+  document.querySelectorAll('a[href="messages.html"]').forEach((a) => {
+    a.querySelector('.count-dot')?.remove();
+    if (n) a.insertAdjacentHTML('beforeend', `<span class="count-dot" aria-label="${n} unread">${n}</span>`);
+  });
+  return n;
 }
 
 document.addEventListener('click', (e) => {
