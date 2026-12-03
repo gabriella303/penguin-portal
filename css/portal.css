@@ -140,6 +140,14 @@ dialog.editor::backdrop { background: rgba(11,11,12,0.45); }
 .sections a { position: relative; }
 .count-dot { position: absolute; top: 2px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--red); color: #fff; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
 
+/* Show each page in one go: hidden until its data has loaded (shown anyway after 4s) */
+body[data-wait] > * { transition: opacity .18s ease; }
+body[data-wait]:not(.ready) > * { opacity: 0; animation: tpg-reveal 0s linear 4s forwards; }
+body[data-wait]:not(.ready)::after { content: ''; position: fixed; top: 50%; left: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px; border: 3px solid var(--g200); border-top-color: var(--amber); border-radius: 50%; animation: tpg-spin .8s linear infinite; }
+@keyframes tpg-reveal { to { opacity: 1; } }
+@keyframes tpg-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { body[data-wait] > * { transition: none; } }
+
 @media print {
   .sidebar, .topbar .actions, .no-print { display: none !important; }
   .main { flex: 1 1 100%; }
