@@ -44,7 +44,7 @@ export async function requireUser() {
     isAdmin: role === 'admin' || role === 'super_admin',   // can manage content and people
     isSuper: role === 'super_admin',                        // every organisation, can add admins and organisations
   };
-  mountOrgControls(ctx);
+  await mountOrgControls(ctx);
   return ctx;
 }
 
@@ -64,6 +64,9 @@ function mountClientBadge(ctx) {
   first.before(wrap);
   wrap.append(pill, first);
 }
+
+// Each page calls this once everything it shows has loaded, so the page appears in one go.
+export function pageReady() { document.body.classList.add('ready'); }
 
 export const ROLE_LABEL = { client: 'User', admin: 'Admin', super_admin: 'Super admin' };
 
