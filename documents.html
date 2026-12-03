@@ -30,6 +30,11 @@
     <div class="topbar">
       <div class="crumbs" id="crumbs">Documents</div>
       <div class="actions">
+      <div class="admin-actions" data-admin-only hidden>
+        <button type="button" class="btn btn-ghost" data-add>+ Add document</button>
+        <button type="button" class="btn btn-outline" data-edit>Edit</button>
+        <button type="button" class="btn btn-danger" data-delete>Delete</button>
+      </div>
         <a id="open-drive" class="btn btn-outline" target="_blank" rel="noopener">Open in Google Drive</a>
         <a id="download" class="btn btn-amber" target="_blank" rel="noopener">Download PDF</a>
       </div>
@@ -41,10 +46,12 @@
 </div>
 <script type="module">
 import { supabase, requireUser, esc, fmtDate, sidebarTop } from './js/app.js';
+import { editDocument, confirmDelete } from './js/admin-edit.js';
 const $ = (id) => document.getElementById(id);
 $('top').outerHTML = sidebarTop('documents');
 
-const { profile, company } = await requireUser();
+const ctx = await requireUser();
+const { profile, company } = ctx;
 const { data: docs = [], error } = await supabase.from('documents').select('*').eq('company_id', profile.company_id).order('sort');
 const ORDER = ['SOPs', 'Process maps', 'System guides'];
 let pickedId = new URLSearchParams(location.search).get('id') || docs?.[0]?.id;
@@ -114,6 +121,13 @@ $('groups').addEventListener('click', (e) => {
   renderList(); renderDoc();
 });
 $('search').addEventListener('input', renderList);
+if (ctx.isAdmin) {
+  const current = () => (docs || []).find((x) => x.id === pickedId);
+  document.querySelector('[data-add]').onclick = () => editDocument({ ctx, docs: docs || [], onSaved: (r) => { location.href = 'documents.html?id=' + r.id; } });
+  document.querySelector('[data-edit]').onclick = () => { const d = current(); if (d) editDocument({ ctx, row: d, docs: docs || [], onSaved: (r) => { location.href = 'documents.html?id=' + r.id; } }); };
+  document.querySelector('[data-delete]').onclick = () => { const d = current(); if (d) confirmDelete({ table: 'documents', row: d, what: 'document', onDone: () => { location.href = 'documents.html'; } }); };
+  if (!(docs || []).length) document.querySelectorAll('[data-edit],[data-delete]').forEach((b) => { b.hidden = true; });
+}
 renderList(); renderDoc();
 </script>
 </body>

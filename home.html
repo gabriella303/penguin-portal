@@ -9,6 +9,7 @@
 <style>
   .tile { display: flex; flex-direction: column; gap: 20px; padding: 32px; border-radius: 24px; text-decoration: none; color: var(--ink); min-height: 300px; transition: box-shadow .2s, transform .2s; }
   .tile:hover { box-shadow: 0 18px 48px rgba(11,11,12,0.12); transform: translateY(-2px); color: var(--ink); }
+  .tile[hidden] { display: none; }
   .tile .ic { width: 56px; height: 56px; border-radius: 50%; background: var(--ink); display: flex; align-items: center; justify-content: center; }
   .tile .t { font-family: var(--display); font-weight: 700; font-size: 24px; }
   .tile .d { font-size: 15px; line-height: 1.6; color: var(--g600); }
@@ -19,9 +20,11 @@
 <body>
 <div style="min-height:100vh;display:flex;flex-direction:column">
   <header class="top" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:20px 40px;border-bottom:1px solid var(--g200)">
-    <a href="home.html" style="display:flex"><img src="assets/logo-full.png" alt="The Penguin Group" style="height:40px;width:auto;display:block"></a>
-    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+    <div style="display:flex;align-items:center;gap:16px;min-width:0">
+      <a href="home.html" style="display:flex"><img src="assets/logo-full.png" alt="The Penguin Group" style="height:40px;width:auto;display:block"></a>
       <span id="admin-slot"></span>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
       <span id="company" style="font-size:14px;color:var(--g600)"></span>
       <span id="avatar" class="avatar"></span>
       <a href="#" data-signout style="font-size:14px;font-weight:500;color:var(--g600)">Sign out</a>
@@ -32,7 +35,7 @@
       <h1 id="hello" style="font-weight:700;font-size:40px;line-height:1.15">Welcome back<span class="dot">.</span></h1>
       <p id="intro" style="margin:0;font-size:17px;line-height:1.6;color:var(--g600);max-width:640px">Everything we built for you lives here. Pick where you want to go.</p>
     </div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:24px">
       <a href="documents.html" class="tile" style="background:var(--lavender)">
         <span class="ic" id="ic-doc"></span>
         <span style="display:flex;flex-direction:column;gap:8px"><span class="t">Documents</span><span class="d">Your SOPs, process maps and system guides, in one place.</span></span>
@@ -47,6 +50,11 @@
         <span class="ic" id="ic-chat"></span>
         <span style="display:flex;flex-direction:column;gap:8px"><span class="t">Penguin Assistant</span><span class="d">Ask how to do anything in your system and get a straight answer.</span></span>
         <span class="go">Start a chat →</span>
+      </a>
+      <a href="manage.html" class="tile" data-admin-only hidden style="background:var(--g100);border:1px dashed var(--g300)">
+        <span class="ic" id="ic-settings"></span>
+        <span style="display:flex;flex-direction:column;gap:8px"><span class="t">Settings</span><span class="d">Admins only. Manage clients, people and access, documents and training.</span></span>
+        <span class="go">Open settings →</span>
       </a>
     </div>
     <a href="report.html" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding:20px 28px;border:1px solid var(--g200);border-radius:20px;text-decoration:none;color:var(--g700)">
@@ -72,6 +80,7 @@ const $ = (id) => document.getElementById(id);
 $('ic-doc').innerHTML = icon('documents', 26, '#FBAF2A');
 $('ic-train').innerHTML = icon('training', 26, '#FBAF2A');
 $('ic-chat').innerHTML = icon('chat', 26, '#FBAF2A');
+$('ic-settings').innerHTML = icon('settings', 26, '#FBAF2A');
 
 const { profile, company } = await requireUser();
 $('company').textContent = company.name;

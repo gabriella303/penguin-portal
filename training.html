@@ -43,7 +43,14 @@
   <main class="main">
     <div class="topbar">
       <div class="crumbs" id="crumbs">Training</div>
-      <a href="report.html" class="btn btn-outline">Knowledge report</a>
+      <div class="actions">
+      <div class="admin-actions" data-admin-only hidden>
+        <button type="button" class="btn btn-ghost" data-add>+ Add lesson</button>
+        <button type="button" class="btn btn-outline" data-edit>Edit</button>
+        <button type="button" class="btn btn-danger" data-delete>Delete</button>
+      </div>
+        <a href="report.html" class="btn btn-outline">Knowledge report</a>
+      </div>
     </div>
     <div class="content" style="flex:1;padding:32px">
       <div id="lesson" style="max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:24px"><div class="loading">Loading your training…</div></div>
@@ -52,10 +59,12 @@
 </div>
 <script type="module">
 import { supabase, requireUser, esc, sidebarTop, scoreOf, toast } from './js/app.js';
+import { editLesson, confirmDelete } from './js/admin-edit.js';
 const $ = (id) => document.getElementById(id);
 $('top').outerHTML = sidebarTop('training');
 
-const { profile } = await requireUser();
+const ctx = await requireUser();
+const { profile } = ctx;
 const [{ data: lessons }, { data: mineRows }] = await Promise.all([
   supabase.from('lessons').select('*').eq('company_id', profile.company_id).order('sort'),
   supabase.from('lesson_progress').select('*').eq('user_id', profile.id).eq('company_id', profile.company_id),
@@ -185,6 +194,15 @@ $('lesson').addEventListener('click', async (e) => {
 document.addEventListener('toggle', (e) => {
   if (e.target.id === 'transcript') try { localStorage.setItem('tpg-transcript-open', e.target.open ? '1' : '0'); } catch {}
 }, true);
+if (ctx.isAdmin) {
+  const { data: docList } = await supabase.from('documents').select('id,title').eq('company_id', profile.company_id).order('sort');
+  const current = () => LESSONS.find((x) => x.id === pickedId);
+  const go = (r) => { location.href = 'training.html?id=' + r.id; };
+  document.querySelector('[data-add]').onclick = () => editLesson({ ctx, lessons: LESSONS, docs: docList || [], onSaved: go });
+  document.querySelector('[data-edit]').onclick = () => { const l = current(); if (l) editLesson({ ctx, row: l, lessons: LESSONS, docs: docList || [], onSaved: go }); };
+  document.querySelector('[data-delete]').onclick = () => { const l = current(); if (l) confirmDelete({ table: 'lessons', row: l, what: 'lesson', onDone: () => { location.href = 'training.html'; } }); };
+  if (!LESSONS.length) document.querySelectorAll('[data-edit],[data-delete]').forEach((b) => { b.hidden = true; });
+}
 renderProgress(); renderList(); renderLesson();
 </script>
 </body>
