@@ -18,6 +18,14 @@
   .tag.bad { background: var(--pink); color: #A3121F; }
   .tag.good { background: var(--mint); color: #0E6B42; }
   .tag.none { background: var(--g100); color: var(--g600); }
+  .modal-bg { position: fixed; inset: 0; background: rgba(11,11,12,.55); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+  .modal { background: #fff; border-radius: 20px; width: 100%; max-width: 760px; max-height: calc(100vh - 32px); display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+  .modal-head { display: flex; align-items: flex-start; gap: 12px; padding: 20px 24px; border-bottom: 1px solid var(--g200); }
+  .modal-head .x { margin-left: auto; border: 0; background: var(--g100); width: 36px; height: 36px; border-radius: 50%; cursor: pointer; font-size: 18px; flex: none; }
+  .modal iframe { flex: 1; width: 100%; min-height: 360px; border: 0; background: var(--g100); }
+  .modal-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 16px 24px; border-top: 1px solid var(--g200); }
+  .modal-foot .hint { flex: 1 1 100%; font-size: 13px; line-height: 1.5; color: var(--g600); margin: 0 0 4px; }
+  @media print { .modal-bg { display: none !important; } }
   @media (max-width: 640px) { .topbar { padding: 16px 20px; } .content { padding: 20px !important; } .stat .n { font-size: 44px; } }
 </style>
 </head>
@@ -39,7 +47,7 @@
       <div class="crumbs">Training / <strong>Knowledge report</strong></div>
       <div class="actions">
         <button type="button" id="pdf" class="btn btn-outline">Download PDF</button>
-        <a id="email-top" class="btn btn-amber">Email to implementer</a>
+        <button type="button" id="email-top" class="btn btn-amber">Email to implementer</button>
       </div>
     </div>
     <div class="content" style="padding:32px">
@@ -47,8 +55,27 @@
     </div>
   </main>
 </div>
+<div id="email-modal" class="modal-bg" hidden role="dialog" aria-modal="true" aria-labelledby="email-title">
+  <div class="modal">
+    <div class="modal-head">
+      <div style="display:flex;flex-direction:column;gap:4px;min-width:0">
+        <h2 id="email-title" style="font-size:20px">Email preview</h2>
+        <span id="email-meta" style="font-size:13px;color:var(--g600);overflow-wrap:anywhere"></span>
+      </div>
+      <button type="button" class="x" id="email-close" aria-label="Close">&times;</button>
+    </div>
+    <iframe id="email-preview" title="Email preview"></iframe>
+    <div class="modal-foot">
+      <p class="hint"><strong>Gmail:</strong> click <em>Copy email</em>, then <em>Open email</em> and paste into the message. <strong>Outlook or Apple Mail:</strong> click <em>Download for Outlook</em> and open the file. It opens as a ready-to-send draft.</p>
+      <button type="button" id="email-copy" class="btn btn-amber">1. Copy email</button>
+      <a id="email-open" class="btn btn-ink" style="min-height:40px">2. Open email</a>
+      <button type="button" id="email-eml" class="btn btn-outline" style="margin-left:auto">Download for Outlook</button>
+    </div>
+  </div>
+</div>
 <script type="module">
 import { supabase, requireUser, esc, sidebarTop, scoreOf, initials, toast } from './js/app.js';
+import { buildReportEmail, copyRich, downloadEml } from './js/report-email.js';
 const $ = (id) => document.getElementById(id);
 $('top').outerHTML = sidebarTop('training');
 
@@ -95,8 +122,27 @@ const summary = [
   ...(notes.length ? ['What the team said was unclear:', ...notes.map((n) => `- "${n.note}" (${firstOf(n.user_id)}, ${n.lesson})`), ''] : []),
   `Sent from the client portal by ${profile.full_name}.`,
 ].join('\n');
-const mailto = `mailto:${implEmail}?subject=${encodeURIComponent('Knowledge report – ' + company.name)}&body=${encodeURIComponent(summary)}`;
-$('email-top').href = mailto;
+// Designed HTML version of the report for the email
+const { html: emailHtml, subject } = buildReportEmail({
+  company, sender: profile, rows, teamScore, total,
+  team: TEAM.map((p) => { const t = P.filter((x) => x.user_id === p.id); return { full_name: p.full_name || p.email || 'Team member', done: t.length, score: scoreOf(t) }; }),
+  notes: notes.map((n) => ({ note: n.note, who: nameOf(n.user_id), lesson: n.lesson })),
+  reportUrl: new URL('report.html', location.href).href,
+});
+$('email-open').href = `mailto:${implEmail}?subject=${encodeURIComponent(subject)}`;
+$('email-meta').textContent = `To: ${implEmail} · Subject: ${subject}`;
+const modal = $('email-modal');
+const openEmail = () => { $('email-preview').srcdoc = emailHtml; modal.hidden = false; $('email-copy').focus(); };
+const closeEmail = () => { modal.hidden = true; };
+$('email-top').addEventListener('click', openEmail);
+$('email-close').addEventListener('click', closeEmail);
+modal.addEventListener('click', (e) => { if (e.target === modal) closeEmail(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) closeEmail(); });
+$('email-copy').addEventListener('click', async () => {
+  const ok = await copyRich(emailHtml, summary);
+  toast(ok ? 'Copied. Now open your email and paste it into the message.' : 'Could not copy. Try "Download for Outlook" instead.');
+});
+$('email-eml').addEventListener('click', () => { downloadEml({ to: implEmail, subject, html: emailHtml, text: summary }); toast('Downloaded. Open the file to get a ready-to-send email.'); });
 $('pdf').addEventListener('click', () => window.print());
 
 $('report').innerHTML = `
@@ -154,10 +200,11 @@ $('report').innerHTML = `
     </div>
     <div style="flex:0 1 auto;display:flex;flex-direction:column;gap:12px">
       <label style="display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink)"><input type="checkbox" id="weekly" ${profile.weekly_report !== false ? 'checked' : ''} style="width:18px;height:18px;accent-color:#0B0B0C">Send automatically every Friday</label>
-      <a href="${mailto}" class="btn btn-ink">Email report now</a>
+      <button type="button" id="email-now" class="btn btn-ink">Email report now</button>
     </div>
   </section>`;
 
+$('email-now').addEventListener('click', openEmail);
 $('weekly').addEventListener('change', async (e) => {
   const { error } = await supabase.from('profiles').update({ weekly_report: e.target.checked }).eq('id', profile.id);
   toast(error ? 'Could not save: ' + error.message : e.target.checked ? 'Weekly report turned on.' : 'Weekly report turned off.');
