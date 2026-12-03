@@ -50,7 +50,7 @@ button { font: inherit; }
 .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 32px; border-bottom: 1px solid var(--g200); }
 .crumbs { font-size: 14px; color: var(--g500); }
 .crumbs strong { color: var(--ink); }
-.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 
 .search { display: flex; align-items: center; gap: 8px; padding: 0 12px; min-height: 40px; border: 1px solid var(--g200); border-radius: 10px; background: #fff; }
 .search input { flex: 1; border: 0; outline: 0; font: inherit; font-size: 14px; background: transparent; color: var(--ink); min-width: 0; }
@@ -78,7 +78,9 @@ button { font: inherit; }
 .cs-menu [role=option]:hover, .cs-menu [role=option]:focus { background: var(--g100); color: var(--ink); }
 .cs-menu [role=option][aria-selected=true] { font-weight: 600; color: var(--ink); }
 .cs-tick { color: var(--amber-deep); font-weight: 700; }
-.sidebar .logo { gap: 10px; }
+.sidebar .logo { gap: 10px; justify-content: flex-start; }
+.sidebar .logo .client-switch { flex: 0 1 auto; }
+.sidebar .logo .signout { margin-left: auto; }
 .sidebar .logo .signout { flex: none; font-size: 12px; }
 header.top .client-switch { max-width: 230px; }
 
