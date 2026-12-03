@@ -39,7 +39,9 @@
   .people { display: flex; flex-direction: column; gap: 16px; }
   .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
   .toolbar .search { flex: 1 1 280px; min-height: 44px; border-color: var(--g300); }
-  .toolbar select { min-height: 44px; padding: 0 36px 0 14px; border: 1px solid var(--g300); border-radius: 10px; font: inherit; font-size: 14px; color: var(--ink); background: #fff; }
+  .toolbar .people-filter { flex: 0 0 auto; max-width: none; }
+  .toolbar .people-filter .cs-btn { min-height: 44px; padding: 0 16px; font-size: 14px; }
+  .toolbar .people-filter .cs-menu { min-width: 220px; }
   .toolbar .count { font-size: 13px; color: var(--g500); margin-left: auto; }
   .people td { vertical-align: middle; }
   .people .who strong { color: var(--ink); }
@@ -56,8 +58,13 @@
   .status .dotc { width: 8px; height: 8px; border-radius: 50%; background: var(--g300); }
   .status.active .dotc { background: #1F9D5B; }
   .status.invited .dotc { background: var(--amber); }
-  .people .row-actions { flex-wrap: nowrap; }
-  .people td .sub { white-space: nowrap; }
+  .people .row-actions { flex-wrap: nowrap; justify-content: flex-end; gap: 6px; }
+  .people .who .chip { margin-left: 6px; vertical-align: 1px; }
+  .people .who strong { white-space: nowrap; }
+  .people td:nth-child(4) { min-width: 140px; }
+  .people th, .people td { padding: 12px 10px; }
+  .people th:first-child, .people td:first-child { padding-left: 16px; }
+  .people th:last-child, .people td:last-child { padding-right: 16px; }
   .people .mini { white-space: nowrap; }
 
   /* Add / edit person form */
@@ -205,22 +212,27 @@ const PANELS = {
           : `<span class="status"><span class="dotc"></span>Never signed in</span>`;
       return `<div class="people"><div class="toolbar">
           <label class="search"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#71716B" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><span class="sr-only">Search people</span><input id="people-search" placeholder="Search by name or email" value="${esc(peopleSearch)}"></label>
-          <select id="people-filter" aria-label="Show">
-            <option value="org"${peopleFilter === 'org' ? ' selected' : ''}>People in ${esc(orgName)}</option>
-            <option value="all"${peopleFilter === 'all' ? ' selected' : ''}>Everyone I manage</option>
-          </select>
+          <div class="client-switch people-filter" id="people-filter">
+            <button type="button" class="cs-btn" aria-haspopup="listbox" aria-expanded="false" title="Show">
+              <span class="cs-name">${peopleFilter === 'all' ? 'Everyone I manage' : 'People in ' + esc(orgName)}</span><span class="cs-chev" aria-hidden="true"></span>
+            </button>
+            <ul class="cs-menu" role="listbox" hidden>
+              <li class="cs-head">Show</li>
+              ${[['org', 'People in ' + esc(orgName)], ['all', 'Everyone I manage']].map(([v, l]) => `<li role="option" tabindex="-1" data-filter="${v}" aria-selected="${peopleFilter === v}"><span>${l}</span>${peopleFilter === v ? '<span class="cs-tick" aria-hidden="true">✓</span>' : ''}</li>`).join('')}
+            </ul>
+          </div>
           <span class="count">${shown.length} ${shown.length === 1 ? 'person' : 'people'}</span>
         </div>
         ${shown.length ? `<div class="card" style="overflow-x:auto"><table>
         <thead><tr><th>Name</th><th>Role</th><th>Organisations</th><th>Status</th><th></th></tr></thead>
         <tbody>${shown.map((p) => `<tr>
-          <td class="who"><strong>${esc(p.full_name)}</strong>${p.id === ctx.profile.id ? ' <span class="chip here" style="margin-left:4px">You</span>' : ''}<div class="sub">${esc(p.email)}</div></td>
+          <td class="who"><strong>${esc(p.full_name)}</strong>${p.id === ctx.profile.id ? '<span class="chip here">You</span>' : ''}<div class="sub">${esc(p.email)}</div></td>
           <td><span class="role ${esc(p.role)}">${esc(ROLE_LABEL[p.role] || p.role)}</span></td>
           <td>${p.role === 'super_admin' ? '<span class="chip">All organisations</span>' : `<div class="chips">${(p.org_ids || []).map((id) => name(id) ? `<span class="chip${id === ORG ? ' here' : ''}">${esc(name(id))}</span>` : '').join('') || '<span class="muted" style="font-size:13px">None</span>'}${(p.org_ids || []).some((id) => !name(id)) ? `<span class="chip" title="Organisations you don't manage">+${(p.org_ids || []).filter((id) => !name(id)).length} other</span>` : ''}</div>`}</td>
           <td>${status(p)}</td>
           <td><div class="row-actions">${p.can_edit ? `
             <button class="mini" data-person-edit="${p.id}">Edit</button>
-            <button class="mini" data-person-mail="${p.id}" title="${p.last_sign_in_at ? 'Email them a link to reset their password' : 'Email the set-password invite again'}">${p.last_sign_in_at ? 'Reset password' : 'Resend invite'}</button>
+            <button class="mini" data-person-mail="${p.id}" title="${p.last_sign_in_at ? 'Email them a link to reset their password' : 'Email the set-password invite again'}">${p.last_sign_in_at ? 'Reset link' : 'Resend'}</button>
             <button class="mini danger" data-person-del="${p.id}">Remove</button>` : ''}</div></td>
         </tr>`).join('')}</tbody></table></div>` : `<div class="empty">${q ? 'Nobody matches that search.' : `Nobody in ${esc(orgName)} yet. Click <strong>+ Add person</strong>.`}</div>`}</div>`;
     },
@@ -428,8 +440,31 @@ document.addEventListener('click', async (e) => {
   }
 });
 $('add').addEventListener('click', () => tab === 'people' ? openPersonForm() : openForm(tab));
-$('panel').addEventListener('change', (e) => {
-  if (e.target.id === 'people-filter') { peopleFilter = e.target.value; render(); }
+// "Show" filter: same drop-down as the client switcher (opens below)
+$('panel').addEventListener('click', (e) => {
+  const wrap = e.target.closest('#people-filter');
+  if (!wrap) return;
+  const menu = wrap.querySelector('.cs-menu'), btn = wrap.querySelector('.cs-btn');
+  const opt = e.target.closest('[data-filter]');
+  if (opt) { peopleFilter = opt.dataset.filter; render(); return; }
+  if (e.target.closest('.cs-btn')) {
+    e.stopPropagation();
+    menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', !menu.hidden);
+    if (!menu.hidden) menu.querySelector('[aria-selected=true]')?.focus();
+  }
+});
+$('panel').addEventListener('keydown', (e) => {
+  const menu = e.target.closest('#people-filter .cs-menu');
+  if (!menu) return;
+  const all = [...menu.querySelectorAll('[role=option]')], i = all.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown') { e.preventDefault(); all[Math.min(i + 1, all.length - 1)]?.focus(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); all[Math.max(i - 1, 0)]?.focus(); }
+  else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); document.activeElement?.click(); }
+  else if (e.key === 'Escape') { menu.hidden = true; menu.previousElementSibling.setAttribute('aria-expanded', 'false'); menu.previousElementSibling.focus(); }
+});
+document.addEventListener('click', (e) => {
+  const wrap = document.getElementById('people-filter');
+  if (wrap && !wrap.contains(e.target)) { wrap.querySelector('.cs-menu').hidden = true; wrap.querySelector('.cs-btn').setAttribute('aria-expanded', 'false'); }
 });
 $('panel').addEventListener('input', (e) => {
   if (e.target.id !== 'people-search') return;
