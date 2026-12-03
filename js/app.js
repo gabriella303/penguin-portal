@@ -39,29 +39,48 @@ export async function requireUser() {
     company = data;
   }
   const ctx = { user, profile, company: company || { name: 'Your company' }, isAdmin: profile.role === 'admin' };
+  mountClientBadge(ctx);
   if (ctx.isAdmin) mountAdminControls(ctx);
   return ctx;
 }
 
-// Admins get an organisation switcher and a "Manage content" link wherever the page has room for them.
+// Every page with a top bar says which client you're looking at.
+function mountClientBadge(ctx) {
+  const first = document.querySelector('.topbar > :first-child');
+  if (!first) return;
+  const pill = document.createElement('span');
+  pill.className = 'client-pill' + (ctx.isAdmin ? ' admin' : '');
+  pill.innerHTML = ctx.isAdmin
+    ? `<span class="tag">Admin view</span><strong>${esc(ctx.company.name)}</strong>`
+    : `<strong>${esc(ctx.company.name)}</strong>`;
+  first.prepend(pill);
+}
+
+// Admins get a light client switcher next to the logo, and a Settings button.
 async function mountAdminControls(ctx) {
   const { data: companies = [] } = await supabase.from('companies').select('id,name').order('name');
-  const box = document.createElement('div');
-  box.className = 'admin-box';
-  box.innerHTML = `
-    <label class="admin-label" for="org-switch">Viewing as admin</label>
-    <select id="org-switch" class="admin-select">
+  const wrap = document.createElement('label');
+  wrap.className = 'client-switch';
+  wrap.title = 'Switch client';
+  wrap.innerHTML = `<span class="sr-only">Client</span>
+    <select id="org-switch" aria-label="Client">
       ${(companies || []).map((c) => `<option value="${c.id}"${c.id === ctx.profile.company_id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}
-    </select>
-    <a href="manage.html" class="admin-link">⚙ Manage content &amp; users</a>`;
-  const slot = document.getElementById('admin-slot') || document.querySelector('.sidebar nav.sections');
-  if (!slot) return;
-  if (slot.id === 'admin-slot') slot.replaceWith(box); else slot.after(box);
-  box.querySelector('#org-switch').addEventListener('change', async (e) => {
+    </select>`;
+  const slot = document.getElementById('admin-slot');
+  const logo = document.querySelector('.sidebar .logo > a:first-child');
+  if (slot) slot.replaceWith(wrap); else if (logo) logo.after(wrap);
+  wrap.querySelector('select').addEventListener('change', async (e) => {
     const { error } = await supabase.from('profiles').update({ company_id: e.target.value }).eq('id', ctx.profile.id);
     if (error) return toast('Could not switch: ' + error.message);
     location.reload();
   });
+  // Settings shortcut in the sidebar's section buttons
+  const nav = document.querySelector('.sidebar nav.sections');
+  if (nav && !nav.querySelector('[data-settings]')) {
+    const here = location.pathname.endsWith('manage.html');
+    nav.insertAdjacentHTML('beforeend', `<a href="manage.html" data-settings aria-label="Settings" title="Settings"${here ? ' aria-current="page" style="background:var(--g200)"' : ''}>${icon('settings')}</a>`);
+  }
+  document.querySelectorAll('[data-admin-only]').forEach((el) => { el.hidden = false; });
 }
 
 export async function signOut() {
@@ -76,6 +95,7 @@ const ICONS = {
   home: '<path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V21h14V9.5"></path>',
   documents: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path><path d="M8 13h8"></path><path d="M8 17h5"></path>',
   training: '<rect x="2" y="5" width="20" height="14" rx="3"></rect><path d="M10 9.5v5l4.5-2.5z"></path>',
+  settings: '<circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>',
   chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path><path d="M8 9h8"></path><path d="M8 13h5"></path>',
 };
 export const icon = (name, size = 20, stroke = 'currentColor') =>
