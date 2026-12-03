@@ -63,21 +63,48 @@ function mountClientBadge(ctx) {
 // Admins get a light client switcher next to the logo, and a Settings button.
 async function mountAdminControls(ctx) {
   const { data: companies = [] } = await supabase.from('companies').select('id,name').order('name');
-  const wrap = document.createElement('label');
+  const list = companies || [];
+  const current = list.find((c) => c.id === ctx.profile.company_id) || { name: ctx.company.name };
+  const wrap = document.createElement('div');
   wrap.className = 'client-switch';
-  wrap.title = 'Switch client';
-  wrap.innerHTML = `<span class="sr-only">Client</span>
-    <select id="org-switch" aria-label="Client">
-      ${(companies || []).map((c) => `<option value="${c.id}"${c.id === ctx.profile.company_id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}
-    </select>`;
+  wrap.innerHTML = `
+    <button type="button" class="cs-btn" aria-haspopup="listbox" aria-expanded="false" title="Switch client">
+      <span class="cs-name">${esc(current.name)}</span><span class="cs-chev" aria-hidden="true"></span>
+    </button>
+    <ul class="cs-menu" role="listbox" hidden>
+      <li class="cs-head">Switch client</li>
+      ${list.map((c) => `<li role="option" tabindex="-1" data-id="${c.id}" aria-selected="${c.id === ctx.profile.company_id}">
+        <span>${esc(c.name)}</span>${c.id === ctx.profile.company_id ? '<span class="cs-tick" aria-hidden="true">✓</span>' : ''}</li>`).join('')}
+    </ul>`;
   const slot = document.getElementById('admin-slot');
   const logo = document.querySelector('.sidebar .logo > a:first-child');
   if (slot) slot.replaceWith(wrap); else if (logo) logo.after(wrap);
-  wrap.querySelector('select').addEventListener('change', async (e) => {
-    const { error } = await supabase.from('profiles').update({ company_id: e.target.value }).eq('id', ctx.profile.id);
-    if (error) return toast('Could not switch: ' + error.message);
+
+  const btn = wrap.querySelector('.cs-btn'), menu = wrap.querySelector('.cs-menu');
+  const items = () => [...menu.querySelectorAll('[role=option]')];
+  const setOpen = (open) => {
+    menu.hidden = !open; btn.setAttribute('aria-expanded', open);
+    if (open) (menu.querySelector('[aria-selected=true]') || items()[0])?.focus();
+  };
+  const choose = async (id) => {
+    setOpen(false);
+    if (!id || id === ctx.profile.company_id) return;
+    wrap.querySelector('.cs-name').textContent = 'Switching…';
+    const { error } = await supabase.from('profiles').update({ company_id: id }).eq('id', ctx.profile.id);
+    if (error) { wrap.querySelector('.cs-name').textContent = current.name; return toast('Could not switch: ' + error.message); }
     location.reload();
+  };
+  btn.addEventListener('click', (e) => { e.stopPropagation(); setOpen(menu.hidden); });
+  menu.addEventListener('click', (e) => { const li = e.target.closest('[role=option]'); if (li) choose(li.dataset.id); });
+  menu.addEventListener('keydown', (e) => {
+    const all = items(), i = all.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); all[Math.min(i + 1, all.length - 1)]?.focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); all[Math.max(i - 1, 0)]?.focus(); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(document.activeElement?.dataset.id); }
+    else if (e.key === 'Escape') { setOpen(false); btn.focus(); }
   });
+  document.addEventListener('click', (e) => { if (!wrap.contains(e.target)) setOpen(false); });
+
   // Settings shortcut in the sidebar's section buttons
   const nav = document.querySelector('.sidebar nav.sections');
   if (nav && !nav.querySelector('[data-settings]')) {
