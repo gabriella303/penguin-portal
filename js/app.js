@@ -38,8 +38,13 @@ export async function requireUser() {
     const { data } = await supabase.from('companies').select('*').eq('id', profile.company_id).maybeSingle();
     company = data;
   }
-  const ctx = { user, profile, company: company || { name: 'Your company' }, isAdmin: profile.role === 'admin' };
-  if (ctx.isAdmin) mountAdminControls(ctx);
+  const role = profile.role || 'client';
+  const ctx = {
+    user, profile, company: company || { name: 'Your company' }, role,
+    isAdmin: role === 'admin' || role === 'super_admin',   // can manage content and people
+    isSuper: role === 'super_admin',                        // every organisation, can add admins and organisations
+  };
+  mountOrgControls(ctx);
   showUnread(ctx).catch(() => {});
   return ctx;
 }
@@ -61,19 +66,24 @@ function mountClientBadge(ctx) {
   wrap.append(pill, first);
 }
 
-// Admins get a light client switcher next to the logo, and a Settings button.
-async function mountAdminControls(ctx) {
+export const ROLE_LABEL = { client: 'User', admin: 'Admin', super_admin: 'Super admin' };
+
+// Anyone with more than one organisation (and every admin) gets a switcher next to the logo.
+// Admins also get the Settings button. The list only holds organisations this person may open.
+async function mountOrgControls(ctx) {
   const { data: companies = [] } = await supabase.from('companies').select('id,name').order('name');
   const list = companies || [];
+  if (ctx.isAdmin) mountAdminBits();
+  if (list.length < 2 && !ctx.isAdmin) return;
   const current = list.find((c) => c.id === ctx.profile.company_id) || { name: ctx.company.name };
   const wrap = document.createElement('div');
   wrap.className = 'client-switch';
   wrap.innerHTML = `
-    <button type="button" class="cs-btn" aria-haspopup="listbox" aria-expanded="false" title="Switch client">
+    <button type="button" class="cs-btn" aria-haspopup="listbox" aria-expanded="false" title="Switch ${ctx.isAdmin ? 'client' : 'organisation'}">
       <span class="cs-name">${esc(current.name)}</span><span class="cs-chev" aria-hidden="true"></span>
     </button>
     <ul class="cs-menu" role="listbox" hidden>
-      <li class="cs-head">Switch client</li>
+      <li class="cs-head">Switch ${ctx.isAdmin ? 'client' : 'organisation'}</li>
       ${list.map((c) => `<li role="option" tabindex="-1" data-id="${c.id}" aria-selected="${c.id === ctx.profile.company_id}">
         <span>${esc(c.name)}</span>${c.id === ctx.profile.company_id ? '<span class="cs-tick" aria-hidden="true">✓</span>' : ''}</li>`).join('')}
     </ul>`;
@@ -105,7 +115,9 @@ async function mountAdminControls(ctx) {
     else if (e.key === 'Escape') { setOpen(false); btn.focus(); }
   });
   document.addEventListener('click', (e) => { if (!wrap.contains(e.target)) setOpen(false); });
+}
 
+function mountAdminBits() {
   // Settings shortcut in the sidebar's section buttons
   const nav = document.querySelector('.sidebar nav.sections');
   if (nav && !nav.querySelector('[data-settings]')) {
