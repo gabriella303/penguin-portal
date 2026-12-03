@@ -46,6 +46,7 @@ export async function requireUser() {
 
 // Every page with a top bar says which client you're looking at.
 function mountClientBadge(ctx) {
+  if (document.body.dataset.noClientPill !== undefined) return;
   const first = document.querySelector('.topbar > :first-child');
   if (!first) return;
   const pill = document.createElement('span');
