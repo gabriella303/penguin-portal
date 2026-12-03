@@ -65,14 +65,22 @@ button { font: inherit; }
 .bar { height: 8px; background: var(--g100); border-radius: 4px; overflow: hidden; }
 .bar > span { display: block; height: 100%; background: var(--amber); border-radius: 4px; }
 
-/* Admin: client switcher next to the logo */
-.client-switch { position: relative; display: inline-flex; align-items: center; flex: 1 1 auto; min-width: 0; max-width: 200px; }
-.client-switch select { appearance: none; -webkit-appearance: none; width: 100%; min-height: 34px; padding: 0 28px 0 12px; border: 1px solid var(--g200); border-radius: 999px; background: #fff; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); cursor: pointer; text-overflow: ellipsis; }
-.client-switch select:hover { border-color: var(--g400); background: var(--g50); }
-.client-switch::after { content: ''; position: absolute; right: 12px; top: 50%; width: 6px; height: 6px; margin-top: -5px; border-right: 2px solid var(--g500); border-bottom: 2px solid var(--g500); transform: rotate(45deg); pointer-events: none; }
+/* Admin: client switcher next to the logo (custom menu that always opens downward) */
+.client-switch { position: relative; flex: 1 1 auto; min-width: 0; max-width: 210px; }
+.cs-btn { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 0 12px; border: 1px solid var(--g200); border-radius: 999px; background: #fff; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); cursor: pointer; text-align: left; }
+.cs-btn:hover, .cs-btn[aria-expanded="true"] { border-color: var(--g400); background: var(--g50); }
+.cs-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-chev { flex: none; width: 6px; height: 6px; margin-top: -3px; border-right: 2px solid var(--g500); border-bottom: 2px solid var(--g500); transform: rotate(45deg); transition: transform .15s; }
+.cs-btn[aria-expanded="true"] .cs-chev { transform: rotate(225deg); margin-top: 3px; }
+.cs-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 50; min-width: 100%; width: max-content; max-width: 280px; max-height: 320px; overflow-y: auto; margin: 0; padding: 6px; list-style: none; background: #fff; border: 1px solid var(--g200); border-radius: 14px; box-shadow: 0 12px 32px rgba(11,11,12,0.12); }
+.cs-head { padding: 6px 10px 4px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--g500); }
+.cs-menu [role=option] { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 10px; border-radius: 9px; font-size: 13px; color: var(--g700); cursor: pointer; outline: none; }
+.cs-menu [role=option]:hover, .cs-menu [role=option]:focus { background: var(--g100); color: var(--ink); }
+.cs-menu [role=option][aria-selected=true] { font-weight: 600; color: var(--ink); }
+.cs-tick { color: var(--amber-deep); font-weight: 700; }
 .sidebar .logo { gap: 10px; }
 .sidebar .logo .signout { flex: none; font-size: 12px; }
-header.top .client-switch { max-width: 220px; }
+header.top .client-switch { max-width: 230px; }
 
 /* Which client am I looking at? */
 .client-pill { display: inline-flex; align-items: center; gap: 8px; margin-right: 12px; padding: 4px 12px 4px 4px; border-radius: 999px; background: var(--g100); font-size: 13px; color: var(--ink); vertical-align: middle; }
