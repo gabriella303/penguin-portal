@@ -197,8 +197,8 @@ const PANELS = {
     title: 'People & access',
     sub: () => ctx.isSuper
       ? 'Add people, choose their role and which organisations they can open. New people get an email to set their password.'
-      : 'Add users to the organisations you manage. They get an email to set their password. Only a super admin can add admins.',
-    add: 'Add person',
+      : 'People in the organisations you manage. You can edit their access; only a super admin can add or remove people.',
+    add: ctx.isSuper ? 'Add person' : null,
     render: () => {
       if (peopleError) return `<div class="note err">${esc(peopleError)}</div>`;
       const name = (id) => orgs.find((o) => o.id === id)?.name;
@@ -233,8 +233,8 @@ const PANELS = {
           <td><div class="row-actions">${p.can_edit ? `
             <button class="mini" data-person-edit="${p.id}">Edit</button>
             <button class="mini" data-person-mail="${p.id}" title="${p.last_sign_in_at ? 'Email them a link to reset their password' : 'Email the set-password invite again'}">${p.last_sign_in_at ? 'Reset link' : 'Resend'}</button>
-            <button class="mini danger" data-person-del="${p.id}">Remove</button>` : ''}</div></td>
-        </tr>`).join('')}</tbody></table></div>` : `<div class="empty">${q ? 'Nobody matches that search.' : `Nobody in ${esc(orgName)} yet. Click <strong>+ Add person</strong>.`}</div>`}</div>`;
+            ${ctx.isSuper ? `<button class="mini danger" data-person-del="${p.id}">Remove</button>` : ''}` : ''}</div></td>
+        </tr>`).join('')}</tbody></table></div>` : `<div class="empty">${q ? 'Nobody matches that search.' : `Nobody in ${esc(orgName)} yet.${ctx.isSuper ? ' Click <strong>+ Add person</strong>.' : ''}`}</div>`}</div>`;
     },
   },
 };
