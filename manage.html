@@ -35,31 +35,50 @@
   .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
   .form-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 6px; }
   select.inline { min-height: 34px; border: 1px solid var(--g300); border-radius: 8px; padding: 0 8px; font: inherit; font-size: 13px; background: #fff; }
-  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
-  .chip { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--g100); font-size: 12px; font-weight: 600; color: var(--g700); white-space: nowrap; }
-  .chip.here { background: var(--butter); }
-  .role { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
-  .role.client { background: var(--lavender); color: #2E3A8C; }
-  .role.admin { background: var(--mint); color: #0E6B42; }
-  .role.super_admin { background: var(--ink); color: var(--amber); }
-  .status { font-size: 13px; white-space: nowrap; }
-  .status .dotc { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--g300); vertical-align: middle; }
+  /* People & access */
+  .people { display: flex; flex-direction: column; gap: 16px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .toolbar .search { flex: 1 1 280px; min-height: 44px; border-color: var(--g300); }
+  .toolbar select { min-height: 44px; padding: 0 36px 0 14px; border: 1px solid var(--g300); border-radius: 10px; font: inherit; font-size: 14px; color: var(--ink); background: #fff; }
+  .toolbar .count { font-size: 13px; color: var(--g500); margin-left: auto; }
+  .people td { vertical-align: middle; }
+  .people .who strong { color: var(--ink); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--g200); background: #fff; font-size: 12px; font-weight: 500; color: var(--g700); white-space: nowrap; }
+  .chip.here { border-color: var(--amber); background: var(--cream); color: var(--ink); }
+  .role { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--g100); color: var(--g700); }
+  .role::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--g400); }
+  .role.admin { background: var(--cream); color: var(--ink); }
+  .role.admin::before { background: var(--amber); }
+  .role.super_admin { background: var(--ink); color: #fff; }
+  .role.super_admin::before { background: var(--amber); }
+  .status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--ink); white-space: nowrap; }
+  .status .dotc { width: 8px; height: 8px; border-radius: 50%; background: var(--g300); }
   .status.active .dotc { background: #1F9D5B; }
   .status.invited .dotc { background: var(--amber); }
-  .roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
-  .roles label { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 2px solid var(--g200); border-radius: 12px; cursor: pointer; font-size: 12px; line-height: 1.45; color: var(--g600); }
-  .roles label b { font-family: var(--display); font-size: 14px; color: var(--ink); display: flex; align-items: center; gap: 8px; }
-  .roles label:has(input:checked) { border-color: var(--ink); background: var(--g50); }
-  .roles label:has(input:disabled) { opacity: .45; cursor: not-allowed; }
-  .roles input { accent-color: #0B0B0C; margin: 0; }
-  .orglist { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 6px; max-height: 220px; overflow-y: auto; padding: 2px; }
-  .orglist label { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--g200); border-radius: 10px; font-size: 14px; color: var(--ink); cursor: pointer; }
-  .orglist label:has(input:checked) { border-color: var(--ink); background: var(--g50); }
+  .people .row-actions { flex-wrap: nowrap; }
+  .people td .sub { white-space: nowrap; }
+  .people .mini { white-space: nowrap; }
+
+  /* Add / edit person form */
+  .pform { gap: 20px !important; }
+  .pform .lead { margin: -8px 0 0; font-size: 14px; color: var(--g600); }
+  .pform .sect { display: flex; flex-direction: column; gap: 8px; }
+  .pform .sect > .lbl { font-size: 13px; font-weight: 600; color: var(--ink); }
+  .roles { display: flex; flex-direction: column; gap: 8px; }
+  .roles label { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--g200); border-radius: 12px; cursor: pointer; background: #fff; }
+  .roles label:hover { border-color: var(--g400); }
+  .roles label:has(input:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+  .roles input { margin: 3px 0 0; accent-color: #0B0B0C; width: 16px; height: 16px; flex: none; }
+  .roles b { display: block; font-size: 14px; color: var(--ink); }
+  .roles small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.45; color: var(--g600); }
+  .orglist { display: flex; flex-direction: column; max-height: 200px; overflow-y: auto; border: 1px solid var(--g200); border-radius: 12px; }
+  .orglist label { display: flex; align-items: center; gap: 12px; padding: 11px 14px; font-size: 14px; color: var(--ink); cursor: pointer; }
+  .orglist label + label { border-top: 1px solid var(--g100); }
+  .orglist label:hover { background: var(--g50); }
   .orglist input { accent-color: #0B0B0C; width: 16px; height: 16px; }
-  .note { padding: 12px 14px; border-radius: 12px; background: var(--butter); font-size: 13px; line-height: 1.5; color: var(--ink); }
-  .note.err { background: var(--pink); }
-  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .toolbar .search { flex: 1 1 260px; }
+  .note { padding: 12px 14px; border-radius: 12px; background: var(--g50); border: 1px solid var(--g200); font-size: 13px; line-height: 1.5; color: var(--g700); }
+  .note.err { background: #FDECEE; border-color: #F5C2C7; color: #8A1020; }
   @media (max-width: 640px) { .topbar { padding: 16px 20px; } .content { padding: 20px !important; } }
 </style>
 </head>
@@ -180,29 +199,30 @@ const PANELS = {
       const shown = people.filter((p) => (peopleFilter === 'all' || p.role === 'super_admin' || (p.org_ids || []).includes(ORG))
         && (!q || (p.full_name + ' ' + p.email).toLowerCase().includes(q)));
       const status = (p) => p.last_sign_in_at
-        ? `<span class="status active"><span class="dotc"></span>Active</span><div class="sub">Last in ${esc(fmtDate(p.last_sign_in_at))}</div>`
+        ? `<span class="status active"><span class="dotc"></span>Active</span><div class="sub">Last signed in ${esc(fmtDate(p.last_sign_in_at))}</div>`
         : p.invited_at
-          ? `<span class="status invited"><span class="dotc"></span>Invited</span><div class="sub">Hasn't set a password yet</div>`
+          ? `<span class="status invited"><span class="dotc"></span>Invited</span><div class="sub">Waiting for them to set a password</div>`
           : `<span class="status"><span class="dotc"></span>Never signed in</span>`;
-      return `<div class="toolbar">
-          <label class="search"><span class="sr-only">Search people</span><input id="people-search" placeholder="Search by name or email" value="${esc(peopleSearch)}"></label>
-          <select class="inline" id="people-filter" aria-label="Show" style="min-height:40px">
+      return `<div class="people"><div class="toolbar">
+          <label class="search"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#71716B" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><span class="sr-only">Search people</span><input id="people-search" placeholder="Search by name or email" value="${esc(peopleSearch)}"></label>
+          <select id="people-filter" aria-label="Show">
             <option value="org"${peopleFilter === 'org' ? ' selected' : ''}>People in ${esc(orgName)}</option>
             <option value="all"${peopleFilter === 'all' ? ' selected' : ''}>Everyone I manage</option>
           </select>
+          <span class="count">${shown.length} ${shown.length === 1 ? 'person' : 'people'}</span>
         </div>
         ${shown.length ? `<div class="card" style="overflow-x:auto"><table>
         <thead><tr><th>Name</th><th>Role</th><th>Organisations</th><th>Status</th><th></th></tr></thead>
         <tbody>${shown.map((p) => `<tr>
-          <td><strong style="color:var(--ink)">${esc(p.full_name)}</strong>${p.id === ctx.profile.id ? ' <span class="pill yes">You</span>' : ''}<div class="sub">${esc(p.email)}</div></td>
+          <td class="who"><strong>${esc(p.full_name)}</strong>${p.id === ctx.profile.id ? ' <span class="chip here" style="margin-left:4px">You</span>' : ''}<div class="sub">${esc(p.email)}</div></td>
           <td><span class="role ${esc(p.role)}">${esc(ROLE_LABEL[p.role] || p.role)}</span></td>
           <td>${p.role === 'super_admin' ? '<span class="chip">All organisations</span>' : `<div class="chips">${(p.org_ids || []).map((id) => name(id) ? `<span class="chip${id === ORG ? ' here' : ''}">${esc(name(id))}</span>` : '').join('') || '<span class="muted" style="font-size:13px">None</span>'}${(p.org_ids || []).some((id) => !name(id)) ? `<span class="chip" title="Organisations you don't manage">+${(p.org_ids || []).filter((id) => !name(id)).length} other</span>` : ''}</div>`}</td>
           <td>${status(p)}</td>
           <td><div class="row-actions">${p.can_edit ? `
-            <button class="mini" data-person-edit="${p.id}">Edit access</button>
+            <button class="mini" data-person-edit="${p.id}">Edit</button>
             <button class="mini" data-person-mail="${p.id}" title="${p.last_sign_in_at ? 'Email them a link to reset their password' : 'Email the set-password invite again'}">${p.last_sign_in_at ? 'Reset password' : 'Resend invite'}</button>
             <button class="mini danger" data-person-del="${p.id}">Remove</button>` : ''}</div></td>
-        </tr>`).join('')}</tbody></table></div>` : `<div class="empty">${q ? 'Nobody matches that search.' : `Nobody in ${esc(orgName)} yet. Click <strong>+ Add person</strong>.`}</div>`}`;
+        </tr>`).join('')}</tbody></table></div>` : `<div class="empty">${q ? 'Nobody matches that search.' : `Nobody in ${esc(orgName)} yet. Click <strong>+ Add person</strong>.`}</div>`}</div>`;
     },
   },
 };
@@ -230,6 +250,7 @@ function field(name, label, value = '', { type = 'text', hint = '', required = f
 }
 
 function openForm(kind, row = {}) {
+  $('form').classList.remove('pform');
   let html = '';
   if (kind === 'documents') {
     html = `<h2>${row.id ? 'Edit' : 'Add'} document</h2>
@@ -299,37 +320,35 @@ $('form').addEventListener('submit', async (e) => {
 
 // ---------- People ----------
 const ROLES = [
-  ['client', 'User', 'Sees the portal for the organisations ticked below. Can switch between them if more than one.'],
-  ['admin', 'Admin', 'Everything a user can do, plus manage documents, training, messages and users for their organisations.'],
-  ['super_admin', 'Super admin', 'Everything, in every organisation. Can add organisations and admins.'],
+  ['client', 'User', 'Sees the portal for the organisations ticked below.'],
+  ['admin', 'Admin', 'Also manages documents, training and users for those organisations.'],
+  ['super_admin', 'Super admin', 'Full access to every organisation. Can add organisations and admins.'],
 ];
 function openPersonForm(p = null) {
   const isNew = !p;
   const role = p?.role || 'client';
   const ticked = new Set(p ? (p.org_ids || []) : [ORG]);
-  $('form').innerHTML = `<h2>${isNew ? 'Add a person' : 'Edit access'}</h2>
+  const roleChoices = ROLES.filter(([v]) => ctx.isSuper || v === 'client' || v === role);
+  $('form').classList.add('pform');
+  $('form').innerHTML = `<h2>${isNew ? 'Add a person' : 'Edit ' + esc(p.full_name)}</h2>
+    <p class="lead">${isNew ? 'They\'ll get an email with a link to set their password.' : esc(p.email)}</p>
     <div class="grid2">
       ${field('full_name', 'Full name', p?.full_name, { required: true })}
-      <div class="f"><label>Email *</label><input name="email" type="email" value="${esc(p?.email || '')}" ${isNew ? 'required' : 'disabled'}></div>
+      ${isNew ? field('email', 'Email', '', { type: 'email', required: true }) : ''}
     </div>
-    <div class="f"><label>Role</label>
-      <div class="roles">${ROLES.map(([v, l, d]) => {
-        const off = !ctx.isSuper && v !== 'client';
-        return `<label title="${off ? 'Only a super admin can give this role' : ''}"><b><input type="radio" name="role" value="${v}"${v === role ? ' checked' : ''}${off ? ' disabled' : ''}>${l}</b>${d}</label>`;
-      }).join('')}</div>
-    </div>
-    <div class="f" id="orgs-field"><label>Organisations they can open</label>
+    ${roleChoices.length > 1 ? `<div class="sect"><span class="lbl">Role</span>
+      <div class="roles">${roleChoices.map(([v, l, d]) => `<label><input type="radio" name="role" value="${v}"${v === role ? ' checked' : ''}><span><b>${l}</b><small>${d}</small></span></label>`).join('')}</div>
+    </div>` : `<input type="hidden" name="role" value="${role}">`}
+    <div class="sect" id="orgs-field"><span class="lbl">Organisations they can open</span>
       <div class="orglist">${orgs.map((o) => `<label><input type="checkbox" name="org" value="${o.id}"${ticked.has(o.id) ? ' checked' : ''}>${esc(o.name)}</label>`).join('')}</div>
-      <span class="hint">${ctx.isSuper ? 'Tick as many as they need.' : 'You can only give access to organisations you manage.'}</span>
     </div>
-    <div class="note" id="super-note" hidden>Super admins can open every organisation, so there's nothing to tick.</div>
-    ${isNew ? `<div class="note">We'll email them a link to set their password. Until they do, they show as <strong>Invited</strong>.</div>` : ''}
+    <div class="note" id="super-note" hidden>Super admins can open every organisation.</div>
     <div class="note err" id="form-err" hidden></div>`
-    + `<div class="form-actions"><button type="button" class="btn btn-outline" id="cancel">Cancel</button><button type="submit" class="btn btn-ink" style="min-height:40px">${isNew ? 'Add and send invite' : 'Save'}</button></div>`;
+    + `<div class="form-actions"><button type="button" class="btn btn-outline" id="cancel">Cancel</button><button type="submit" class="btn btn-ink" style="min-height:40px">${isNew ? 'Send invite' : 'Save changes'}</button></div>`;
   $('form').dataset.kind = 'person';
   $('form').dataset.id = p?.id || '';
   const syncRole = () => {
-    const sup = $('form').querySelector('[name=role]:checked')?.value === 'super_admin';
+    const sup = ($('form').querySelector('[name=role]:checked') || $('form').querySelector('[name=role]'))?.value === 'super_admin';
     $('orgs-field').hidden = sup; $('super-note').hidden = !sup;
   };
   $('form').querySelectorAll('[name=role]').forEach((r) => r.addEventListener('change', syncRole));
@@ -351,7 +370,7 @@ async function callInvite(body) {
 async function savePerson(form) {
   const id = form.dataset.id;
   const fd = new FormData(form);
-  const role = fd.get('role');
+  const role = fd.get('role') || 'client';
   const company_ids = role === 'super_admin' ? [] : fd.getAll('org');
   const showErr = (m) => { $('form-err').textContent = m; $('form-err').hidden = false; };
   if (role !== 'super_admin' && !company_ids.length) return showErr('Tick at least one organisation.');

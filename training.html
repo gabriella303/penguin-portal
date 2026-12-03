@@ -37,7 +37,6 @@
       <div style="display:flex;justify-content:space-between;font-size:13px"><span style="font-weight:600;color:var(--ink)">Your progress</span><span id="p-count" style="color:var(--g600)"></span></div>
       <div class="bar" style="height:6px"><span id="p-bar" style="width:0%"></span></div>
       <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px"><span>System knowledge <strong id="p-score" style="color:var(--ink)">–</strong></span><span style="font-weight:600;color:var(--ink)">View report →</span></div>
-      <div id="p-badges"></div>
     </a>
     <button type="button" class="btn btn-ghost" data-add data-admin-only hidden style="width:100%;justify-content:flex-start;border-radius:10px;min-height:40px">+ Add new lesson</button>
     <div id="groups" style="display:flex;flex-direction:column;gap:20px"><div class="muted" style="padding:0 12px;font-size:14px">Loading…</div></div>
@@ -61,7 +60,7 @@
 <script type="module">
 import { supabase, requireUser, esc, sidebarTop, scoreOf, toast } from './js/app.js';
 import { editLesson, confirmDelete } from './js/admin-edit.js';
-import { badges, badgeRow, newBadges, moduleStatus, certUrl, celebrate } from './js/progress.js';
+import { moduleStatus, certUrl, celebrate } from './js/progress.js';
 const $ = (id) => document.getElementById(id);
 $('top').outerHTML = sidebarTop('training');
 
@@ -94,7 +93,6 @@ function renderProgress() {
   $('p-bar').style.width = LESSONS.length ? Math.round(done / LESSONS.length * 100) + '%' : '0%';
   const s = scoreOf([...mine.values()]);
   $('p-score').textContent = s === null ? '–' : s + '%';
-  $('p-badges').innerHTML = badgeRow(badges(LESSONS, mine), { size: 'sm' });
 }
 
 function renderList() {
@@ -162,10 +160,9 @@ function renderLesson() {
       </section>
       <section style="flex:1 1 320px;display:flex;flex-direction:column;gap:12px;padding:20px;border-radius:16px;background:var(--cream)">
         <h2 style="font-size:16px">Stuck on something?</h2>
-        <p style="margin:0;font-size:14px;line-height:1.6">Ask the Penguin Assistant for a quick answer, or message your implementer about this lesson.</p>
+        <p style="margin:0;font-size:14px;line-height:1.6">Ask the Penguin Assistant about this lesson and get an answer based on your own system.</p>
         <div style="display:flex;flex-wrap:wrap;gap:8px">
           <a href="chat.html?q=${encodeURIComponent('Help me with: ' + l.title)}" class="btn btn-ink" style="min-height:40px;padding:0 16px">Ask the assistant →</a>
-          <a href="messages.html?new=1&lesson=${l.id}&subject=${encodeURIComponent('Question about: ' + l.title)}" class="btn btn-outline">Message your implementer</a>
         </div>
       </section>
     </div>`;
@@ -198,12 +195,9 @@ $('lesson').addEventListener('click', async (e) => {
     const modBefore = moduleStatus(LESSONS, before).find((m) => m.name === LESSONS.find((x) => x.id === pickedId)?.category);
     mine.set(pickedId, row);
     const modAfter = moduleStatus(LESSONS, mine).find((m) => m.name === modBefore?.name);
-    const earned = newBadges(LESSONS, before, mine);
     if (modAfter?.complete && !modBefore?.complete) {
-      celebrate(`${modAfter.name} complete!`, `You've finished every lesson in this module${earned.length ? ' and earned ' + earned.map((b) => `<strong>${b.emoji} ${esc(b.name)}</strong>`).join(', ') : ''}.`,
+      celebrate(`${modAfter.name} complete!`, 'You\'ve finished every lesson in this module. Your certificate is ready.',
         `<a class="btn btn-ink" href="${certUrl(modAfter.name)}">🎓 Get your certificate</a>`);
-    } else if (earned.length) {
-      celebrate('New badge!', `You earned ${earned.map((b) => `<strong>${b.emoji} ${esc(b.name)}</strong>`).join(', ')}.`, `<a class="btn btn-outline" href="home.html">See all badges</a>`);
     } else {
       toast(rating <= 2 ? 'Saved. We\'ve flagged this lesson for your implementer.' : 'Lesson complete. Nice work!');
     }
