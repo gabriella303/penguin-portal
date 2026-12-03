@@ -32,7 +32,7 @@ button { font: inherit; }
 
 /* App shell with sidebar */
 .shell { min-height: 100vh; display: flex; flex-wrap: wrap; }
-.sidebar { flex: 1 1 280px; max-width: 100%; background: var(--g50); border-right: 1px solid var(--g200); padding: 20px 16px; display: flex; flex-direction: column; gap: 20px; }
+.sidebar { flex: 1 1 340px; max-width: 100%; background: var(--g50); border-right: 1px solid var(--g200); padding: 20px 16px; display: flex; flex-direction: column; gap: 20px; }
 .sidebar .logo { padding: 0 8px; display: flex; align-items: center; justify-content: space-between; }
 .sidebar .logo img { height: 32px; display: block; }
 .sidebar .signout { font-size: 13px; font-weight: 500; color: var(--g600); }
@@ -79,7 +79,7 @@ button { font: inherit; }
 .cs-menu [role=option][aria-selected=true] { font-weight: 600; color: var(--ink); }
 .cs-tick { color: var(--amber-deep); font-weight: 700; }
 .sidebar .logo { gap: 10px; justify-content: flex-start; }
-.sidebar .logo .client-switch { flex: 0 1 auto; }
+.sidebar .logo .client-switch { flex: 0 1 auto; max-width: 240px; }
 .sidebar .logo .signout { margin-left: auto; }
 .sidebar .logo .signout { flex: none; font-size: 12px; }
 header.top .client-switch { max-width: 230px; }
