@@ -1,10 +1,10 @@
 // Supabase Edge Function: invite-user
-// Adds a person to the portal and emails them a link to set their password.
+// Adds a person to the portal and emails them a link to set their password (super admins only).
 // Also: "resend" (send the set-password email again) and "delete" (remove their login).
 //
 // Deploy: Supabase dashboard > Edge Functions > Deploy a new function > Via editor,
 // name it "invite-user" and paste this file. Keep "Verify JWT" switched on.
-// It uses the project's own built-in secrets (SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY), so
+// It uses the project's own built-in secrets (SUPABASE_URL, SUPABASE_SECRET_KEYS), so
 // there's nothing to configure. The service key never leaves Supabase.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -19,11 +19,10 @@ const reply = (body: unknown, status = 200) =>
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   try {
-    // Service key: the classic one, or the newer "secret" key on projects that use the new API keys
-    let serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
-    if (!serviceKey) {
-      try { serviceKey = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}').default || ''; } catch { /* ignore */ }
-    }
+    // Service key: prefer the project's new "secret" key; fall back to the classic service_role key
+    let serviceKey = '';
+    try { serviceKey = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}').default || ''; } catch { /* ignore */ }
+    if (!serviceKey) serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
     const admin = createClient(Deno.env.get('SUPABASE_URL')!, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
@@ -32,8 +31,9 @@ Deno.serve(async (req) => {
     const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
     const { data: { user }, error: authErr } = await admin.auth.getUser(token);
     if (authErr || !user) return reply({ error: 'Please sign in again.' }, 401);
-    const { data: me } = await admin.from('profiles').select('id, role').eq('id', user.id).single();
-    if (!me || !['admin', 'super_admin'].includes(me.role)) return reply({ error: 'Only admins can add people.' }, 403);
+    const { data: me, error: meErr } = await admin.from('profiles').select('id, role').eq('id', user.id).single();
+    if (meErr) return reply({ error: 'Could not check your access: ' + meErr.message }, 500);
+    if (!me || !['admin', 'super_admin'].includes(me.role)) return reply({ error: 'Only admins can manage people.' }, 403);
     const isSuper = me.role === 'super_admin';
 
     // Organisations the caller manages
@@ -60,6 +60,7 @@ Deno.serve(async (req) => {
     };
 
     if (action === 'invite') {
+      if (!isSuper) return reply({ error: 'Only super admins can add people.' }, 403);
       const email = String(body.email || '').trim().toLowerCase();
       const fullName = String(body.full_name || '').trim();
       const role = String(body.role || 'client');
@@ -112,6 +113,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'delete') {
+      if (!isSuper) return reply({ error: 'Only super admins can remove people.' }, 403);
       const id = String(body.user_id || '');
       if (id === me.id) return reply({ error: "You can't delete your own account." }, 400);
       if (!(await canManageUser(id))) return reply({ error: "You can't manage this person." }, 403);
