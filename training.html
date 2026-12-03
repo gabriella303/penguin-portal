@@ -29,7 +29,7 @@
   @media (max-width: 640px) { .topbar { padding: 16px 20px; } .content { padding: 20px !important; } }
 </style>
 </head>
-<body>
+<body data-wait>
 <div class="shell">
   <aside class="sidebar">
     <div id="top"></div>
@@ -58,7 +58,7 @@
   </main>
 </div>
 <script type="module">
-import { supabase, requireUser, esc, sidebarTop, scoreOf, toast } from './js/app.js';
+import { supabase, requireUser, esc, sidebarTop, scoreOf, toast, pageReady } from './js/app.js';
 import { editLesson, confirmDelete } from './js/admin-edit.js';
 import { moduleStatus, certUrl, celebrate } from './js/progress.js';
 const $ = (id) => document.getElementById(id);
@@ -220,6 +220,7 @@ if (ctx.isAdmin) {
   if (!LESSONS.length) document.querySelectorAll('[data-edit],[data-delete]').forEach((b) => { b.hidden = true; });
 }
 renderProgress(); renderList(); renderLesson();
+pageReady();
 </script>
 </body>
 </html>

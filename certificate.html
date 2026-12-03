@@ -39,7 +39,7 @@
   }
 </style>
 </head>
-<body>
+<body data-wait>
 <div class="bar-top">
   <a href="home.html" style="font-size:14px;font-weight:600;text-decoration:none">← Back to portal</a>
   <div class="actions">
@@ -49,7 +49,7 @@
 </div>
 <div class="stage"><div id="cert" class="cert"><div class="loading">Loading…</div></div></div>
 <script type="module">
-import { supabase, requireUser, esc, fmtDate, toast } from './js/app.js';
+import { supabase, requireUser, esc, fmtDate, toast, pageReady } from './js/app.js';
 import { moduleStatus, summary } from './js/progress.js';
 const $ = (id) => document.getElementById(id);
 
@@ -114,6 +114,7 @@ function locked(msg) {
     <a class="btn btn-ink" href="training.html">Go to training →</a></div>`;
 }
 $('print').addEventListener('click', () => { toast('Choose "Save as PDF" in the print window.'); setTimeout(() => window.print(), 300); });
+pageReady();
 </script>
 </body>
 </html>

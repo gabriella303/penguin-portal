@@ -18,7 +18,7 @@
   @media (max-width: 640px) { header.top, main.wrap { padding-left: 20px !important; padding-right: 20px !important; } }
 </style>
 </head>
-<body>
+<body data-wait>
 <div style="min-height:100vh;display:flex;flex-direction:column">
   <header class="top" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:20px 40px;border-bottom:1px solid var(--g200)">
     <div style="display:flex;align-items:center;gap:16px;min-width:0">
@@ -52,7 +52,7 @@
         <span style="display:flex;flex-direction:column;gap:8px"><span class="t">Penguin Assistant</span><span class="d">Ask how to do anything in your system and get a straight answer.</span></span>
         <span class="go">Start a chat →</span>
       </a>
-      <a href="manage.html" class="tile" data-admin-only hidden style="background:var(--g100);border:1px dashed var(--g300)">
+      <a href="manage.html" class="tile" data-admin-only hidden style="background:var(--g100)">
         <span class="ic" id="ic-settings"></span>
         <span style="display:flex;flex-direction:column;gap:8px"><span class="t">Settings</span><span class="d">Admins only. Manage clients, people and access, documents and training.</span></span>
         <span class="go">Open settings →</span>
@@ -80,7 +80,7 @@
   </footer>
 </div>
 <script type="module">
-import { supabase, requireUser, esc, initials, firstName, icon, scoreOf } from './js/app.js';
+import { supabase, requireUser, esc, initials, firstName, icon, scoreOf, pageReady } from './js/app.js';
 import { moduleStatus, certUrl } from './js/progress.js';
 const $ = (id) => document.getElementById(id);
 $('ic-doc').innerHTML = icon('documents', 26, '#FBAF2A');
@@ -117,6 +117,7 @@ if (done.length) {
     + (done.length === mods.length ? `<a class="btn btn-amber" href="${certUrl('all')}">🏆 Full training certificate</a>` : '');
   $('certs-wrap').hidden = false;
 }
+pageReady();
 </script>
 </body>
 </html>

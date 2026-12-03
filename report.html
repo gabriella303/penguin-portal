@@ -29,7 +29,7 @@
   @media (max-width: 640px) { .topbar { padding: 16px 20px; } .content { padding: 20px !important; } .stat .n { font-size: 44px; } }
 </style>
 </head>
-<body>
+<body data-wait>
 <div class="shell">
   <aside class="sidebar">
     <div id="top"></div>
@@ -74,7 +74,7 @@
   </div>
 </div>
 <script type="module">
-import { supabase, requireUser, esc, sidebarTop, scoreOf, initials, toast } from './js/app.js';
+import { supabase, requireUser, esc, sidebarTop, scoreOf, initials, toast, pageReady } from './js/app.js';
 import { buildReportEmail, copyRich, downloadEml } from './js/report-email.js';
 const $ = (id) => document.getElementById(id);
 $('top').outerHTML = sidebarTop('training');
@@ -209,6 +209,7 @@ $('weekly').addEventListener('change', async (e) => {
   const { error } = await supabase.from('profiles').update({ weekly_report: e.target.checked }).eq('id', profile.id);
   toast(error ? 'Could not save: ' + error.message : e.target.checked ? 'Weekly report turned on.' : 'Weekly report turned off.');
 });
+pageReady();
 </script>
 </body>
 </html>

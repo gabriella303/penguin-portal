@@ -82,7 +82,7 @@
   @media (max-width: 640px) { .topbar { padding: 16px 20px; } .content { padding: 20px !important; } }
 </style>
 </head>
-<body>
+<body data-wait>
 <div class="shell">
   <aside class="sidebar">
     <div id="top"></div>
@@ -119,7 +119,7 @@
 <dialog id="dlg"><form class="form" id="form" method="dialog"></form></dialog>
 
 <script type="module">
-import { supabase, requireUser, esc, sidebarTop, toast, fmtDate, ROLE_LABEL } from './js/app.js';
+import { supabase, requireUser, esc, sidebarTop, toast, fmtDate, ROLE_LABEL, pageReady } from './js/app.js';
 const $ = (id) => document.getElementById(id);
 $('top').outerHTML = sidebarTop('');
 
@@ -441,6 +441,7 @@ $('panel').addEventListener('input', (e) => {
 
 await load();
 render();
+pageReady();
 </script>
 </body>
 </html>

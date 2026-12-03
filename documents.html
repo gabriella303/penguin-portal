@@ -15,7 +15,7 @@
   .viewer.has-frame { border: 1px solid var(--g200); padding: 0; }
 </style>
 </head>
-<body data-no-client-pill>
+<body data-no-client-pill data-wait>
 <div class="shell">
   <aside class="sidebar">
     <div id="top"></div>
@@ -45,7 +45,7 @@
   </main>
 </div>
 <script type="module">
-import { supabase, requireUser, esc, fmtDate, sidebarTop } from './js/app.js';
+import { supabase, requireUser, esc, fmtDate, sidebarTop, pageReady } from './js/app.js';
 import { editDocument, confirmDelete } from './js/admin-edit.js';
 const $ = (id) => document.getElementById(id);
 $('top').outerHTML = sidebarTop('documents');
@@ -129,6 +129,7 @@ if (ctx.isAdmin) {
   if (!(docs || []).length) document.querySelectorAll('[data-edit],[data-delete]').forEach((b) => { b.hidden = true; });
 }
 renderList(); renderDoc();
+pageReady();
 </script>
 </body>
 </html>

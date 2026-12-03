@@ -20,7 +20,7 @@
   @media (max-width: 640px) { .topbar { padding: 16px 20px; } }
 </style>
 </head>
-<body>
+<body data-wait>
 <div class="shell">
   <aside class="sidebar">
     <div id="top"></div>
@@ -67,7 +67,7 @@
   </main>
 </div>
 <script type="module">
-import { supabase, requireUser, esc, sidebarTop, firstName, toast } from './js/app.js';
+import { supabase, requireUser, esc, sidebarTop, firstName, toast, pageReady } from './js/app.js';
 const $ = (id) => document.getElementById(id);
 $('top').outerHTML = sidebarTop('chat');
 
@@ -196,6 +196,7 @@ await loadChats();
 renderMessages();
 const q = new URLSearchParams(location.search).get('q');
 if (q) { history.replaceState(null, '', 'chat.html'); send(q); }
+pageReady();
 </script>
 </body>
 </html>
