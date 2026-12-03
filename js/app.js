@@ -53,7 +53,11 @@ function mountClientBadge(ctx) {
   pill.innerHTML = ctx.isAdmin
     ? `<span class="tag">Admin view</span><strong>${esc(ctx.company.name)}</strong>`
     : `<strong>${esc(ctx.company.name)}</strong>`;
-  first.prepend(pill);
+  // Keep the pill outside the breadcrumb, which pages rewrite as you click around
+  const wrap = document.createElement('div');
+  wrap.className = 'topleft';
+  first.before(wrap);
+  wrap.append(pill, first);
 }
 
 // Admins get a light client switcher next to the logo, and a Settings button.
