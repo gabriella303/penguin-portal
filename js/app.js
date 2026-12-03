@@ -45,7 +45,6 @@ export async function requireUser() {
     isSuper: role === 'super_admin',                        // every organisation, can add admins and organisations
   };
   mountOrgControls(ctx);
-  showUnread(ctx).catch(() => {});
   return ctx;
 }
 
@@ -161,7 +160,6 @@ export function sidebarTop(active) {
       ${link('documents', 'documents.html', 'Documents')}
       ${link('training', 'training.html', 'Training')}
       ${link('chat', 'chat.html', 'Penguin Assistant')}
-      ${link('messages', 'messages.html', 'Chat to Penguin')}
     </nav>`;
 }
 
