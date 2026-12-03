@@ -37,6 +37,7 @@
       <div style="display:flex;justify-content:space-between;font-size:13px"><span style="font-weight:600;color:var(--ink)">Your progress</span><span id="p-count" style="color:var(--g600)"></span></div>
       <div class="bar" style="height:6px"><span id="p-bar" style="width:0%"></span></div>
       <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px"><span>System knowledge <strong id="p-score" style="color:var(--ink)">–</strong></span><span style="font-weight:600;color:var(--ink)">View report →</span></div>
+      <div id="p-badges"></div>
     </a>
     <button type="button" class="btn btn-ghost" data-add data-admin-only hidden style="width:100%;justify-content:flex-start;border-radius:10px;min-height:40px">+ Add new lesson</button>
     <div id="groups" style="display:flex;flex-direction:column;gap:20px"><div class="muted" style="padding:0 12px;font-size:14px">Loading…</div></div>
@@ -60,6 +61,7 @@
 <script type="module">
 import { supabase, requireUser, esc, sidebarTop, scoreOf, toast } from './js/app.js';
 import { editLesson, confirmDelete } from './js/admin-edit.js';
+import { badges, badgeRow, newBadges, moduleStatus, certUrl, celebrate } from './js/progress.js';
 const $ = (id) => document.getElementById(id);
 $('top').outerHTML = sidebarTop('training');
 
@@ -92,6 +94,7 @@ function renderProgress() {
   $('p-bar').style.width = LESSONS.length ? Math.round(done / LESSONS.length * 100) + '%' : '0%';
   const s = scoreOf([...mine.values()]);
   $('p-score').textContent = s === null ? '–' : s + '%';
+  $('p-badges').innerHTML = badgeRow(badges(LESSONS, mine), { size: 'sm' });
 }
 
 function renderList() {
@@ -115,6 +118,7 @@ function renderLesson() {
   rating = prev?.rating ?? null;
   const vid = embed(l.video_url);
   $('crumbs').innerHTML = `Training / ${esc(l.category)} / <strong>${esc(l.title)}</strong>`;
+  const mod = moduleStatus(LESSONS, mine).find((m) => m.name === l.category);
   const mat = (href, label, ext = true) => `<a class="mat${href ? '' : ' off'}" ${href ? `href="${esc(href)}"` : ''} ${ext && href ? 'target="_blank" rel="noopener"' : ''}>
       <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 21h14"></path></svg>${label}${href ? '' : ' <span class="muted" style="font-size:12px">(coming soon)</span>'}</a>`;
   $('lesson').innerHTML = `
@@ -145,6 +149,10 @@ function renderLesson() {
         <span style="font-size:13px;color:var(--g600)">Lessons rated 1–2 are flagged for your implementer.</span>
       </div>
     </section>
+    ${mod?.complete ? `<a href="${certUrl(mod.name)}" style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:18px 22px;border-radius:16px;background:var(--butter);text-decoration:none;color:var(--ink)">
+      <span aria-hidden="true" style="font-size:28px">🎓</span>
+      <span style="flex:1 1 240px"><strong style="font-family:var(--display)">You've finished ${esc(mod.name)}!</strong><br><span style="font-size:14px;color:var(--g600)">Your certificate is ready to download.</span></span>
+      <span class="btn btn-ink" style="min-height:40px">Get certificate →</span></a>` : ''}
     <div style="display:flex;flex-wrap:wrap;gap:24px">
       <section style="flex:1 1 320px;display:flex;flex-direction:column;gap:12px;padding:20px;border:1px solid var(--g200);border-radius:16px">
         <h2 style="font-size:16px">Materials</h2>
@@ -154,8 +162,11 @@ function renderLesson() {
       </section>
       <section style="flex:1 1 320px;display:flex;flex-direction:column;gap:12px;padding:20px;border-radius:16px;background:var(--cream)">
         <h2 style="font-size:16px">Stuck on something?</h2>
-        <p style="margin:0;font-size:14px;line-height:1.6">Ask the Penguin Assistant about this lesson and get an answer based on your own system.</p>
-        <a href="chat.html?q=${encodeURIComponent('Help me with: ' + l.title)}" class="btn btn-ink" style="align-self:flex-start;min-height:40px;padding:0 16px">Ask the assistant →</a>
+        <p style="margin:0;font-size:14px;line-height:1.6">Ask the Penguin Assistant for a quick answer, or message your implementer about this lesson.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          <a href="chat.html?q=${encodeURIComponent('Help me with: ' + l.title)}" class="btn btn-ink" style="min-height:40px;padding:0 16px">Ask the assistant →</a>
+          <a href="messages.html?new=1&lesson=${l.id}&subject=${encodeURIComponent('Question about: ' + l.title)}" class="btn btn-outline">Message your implementer</a>
+        </div>
       </section>
     </div>`;
   history.replaceState(null, '', '?id=' + l.id);
@@ -183,8 +194,19 @@ $('lesson').addEventListener('click', async (e) => {
     const { error } = await supabase.from('lesson_progress').upsert(row);
     btn.disabled = false;
     if (error) return toast('Could not save: ' + error.message);
+    const before = new Map(mine);
+    const modBefore = moduleStatus(LESSONS, before).find((m) => m.name === LESSONS.find((x) => x.id === pickedId)?.category);
     mine.set(pickedId, row);
-    toast(rating <= 2 ? 'Saved. We\'ve flagged this lesson for your implementer.' : 'Lesson complete. Nice work!');
+    const modAfter = moduleStatus(LESSONS, mine).find((m) => m.name === modBefore?.name);
+    const earned = newBadges(LESSONS, before, mine);
+    if (modAfter?.complete && !modBefore?.complete) {
+      celebrate(`${modAfter.name} complete!`, `You've finished every lesson in this module${earned.length ? ' and earned ' + earned.map((b) => `<strong>${b.emoji} ${esc(b.name)}</strong>`).join(', ') : ''}.`,
+        `<a class="btn btn-ink" href="${certUrl(modAfter.name)}">🎓 Get your certificate</a>`);
+    } else if (earned.length) {
+      celebrate('New badge!', `You earned ${earned.map((b) => `<strong>${b.emoji} ${esc(b.name)}</strong>`).join(', ')}.`, `<a class="btn btn-outline" href="home.html">See all badges</a>`);
+    } else {
+      toast(rating <= 2 ? 'Saved. We\'ve flagged this lesson for your implementer.' : 'Lesson complete. Nice work!');
+    }
     const next = LESSONS.find((l) => !mine.has(l.id));
     if (next) pickedId = next.id;
     renderProgress(); renderList(); renderLesson();

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Client Portal – Certificate</title>
+<link rel="icon" href="assets/favicon.png">
+<link rel="stylesheet" href="css/portal.css">
+<style>
+  @page { size: A4 landscape; margin: 0; }
+  body { background: var(--g100); }
+  .bar-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 32px; background: #fff; border-bottom: 1px solid var(--g200); }
+  .stage { padding: 32px 20px 64px; display: flex; justify-content: center; }
+  .cert { position: relative; width: min(1060px, 100%); aspect-ratio: 297 / 210; background: #fff; border-radius: 8px; box-shadow: 0 18px 48px rgba(11,11,12,.12); overflow: hidden; container-type: inline-size; }
+  .cert .frame { position: absolute; inset: 2.6cqw; border: .25cqw solid var(--ink); border-radius: 1.2cqw; }
+  .cert .frame::after { content: ''; position: absolute; inset: .8cqw; border: .1cqw solid var(--amber); border-radius: .8cqw; }
+  .cert .corner { position: absolute; width: 22cqw; height: 22cqw; border-radius: 50%; background: var(--amber); opacity: .14; }
+  .cert .inner { position: absolute; inset: 6cqw 8cqw; display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; }
+  .cert img.logo { height: 4.6cqw; }
+  .cert .kicker { font-family: var(--display); font-weight: 600; font-size: 1.5cqw; letter-spacing: .3em; text-transform: uppercase; color: var(--amber-deep); }
+  .cert h1 { font-weight: 800; font-size: 4.6cqw; line-height: 1.1; }
+  .cert .lead { font-size: 1.6cqw; color: var(--g600); }
+  .cert .name { font-family: var(--display); font-weight: 700; font-size: 5cqw; line-height: 1.1; color: var(--ink); border-bottom: .2cqw solid var(--amber); padding: 0 3cqw .6cqw; }
+  .cert .what { font-size: 1.7cqw; line-height: 1.5; color: var(--g700); max-width: 70cqw; }
+  .cert .what strong { color: var(--ink); }
+  .cert .foot { width: 100%; display: flex; justify-content: space-between; align-items: flex-end; gap: 3cqw; }
+  .cert .sig { display: flex; flex-direction: column; gap: .4cqw; min-width: 22cqw; font-size: 1.3cqw; color: var(--g600); }
+  .cert .sig b { font-family: var(--display); font-size: 1.7cqw; color: var(--ink); border-bottom: .12cqw solid var(--g400); padding-bottom: .5cqw; }
+  .cert .seal { width: 11cqw; height: 11cqw; border-radius: 50%; background: var(--ink); color: var(--amber); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3cqw; box-shadow: 0 0 0 .5cqw #fff, 0 0 0 .75cqw var(--amber); }
+  .cert .seal span:first-child { font-size: 3.4cqw; line-height: 1; }
+  .cert .seal span:last-child { font-family: var(--display); font-weight: 700; font-size: 1.2cqw; letter-spacing: .08em; text-transform: uppercase; }
+  .cert .stats { display: flex; gap: 3cqw; justify-content: center; font-size: 1.3cqw; color: var(--g600); }
+  .cert .stats b { display: block; font-family: var(--display); font-size: 2.2cqw; color: var(--ink); }
+  @media print {
+    body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .bar-top { display: none; }
+    .stage { padding: 0; }
+    .cert { width: 297mm; height: 210mm; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+<div class="bar-top">
+  <a href="home.html" style="font-size:14px;font-weight:600;text-decoration:none">← Back to portal</a>
+  <div class="actions">
+    <a href="training.html" class="btn btn-outline">Training</a>
+    <button type="button" class="btn btn-ink" id="print">Download PDF</button>
+  </div>
+</div>
+<div class="stage"><div id="cert" class="cert"><div class="loading">Loading…</div></div></div>
+<script type="module">
+import { supabase, requireUser, esc, fmtDate, toast } from './js/app.js';
+import { moduleStatus, summary } from './js/progress.js';
+const $ = (id) => document.getElementById(id);
+
+const { profile, company } = await requireUser();
+const want = new URLSearchParams(location.search).get('module') || 'all';
+const [{ data: lessons }, { data: rows }] = await Promise.all([
+  supabase.from('lessons').select('id,title,category,sort').eq('company_id', profile.company_id).order('sort'),
+  supabase.from('lesson_progress').select('lesson_id,rating,completed_at').eq('user_id', profile.id).eq('company_id', profile.company_id),
+]);
+const L = lessons || [];
+const mine = new Map((rows || []).map((r) => [r.lesson_id, r]));
+const mods = moduleStatus(L, mine);
+
+function build() {
+let title, what, lessonCount, score, finished;
+if (want === 'all') {
+  const s = summary(L, mine);
+  if (!L.length || s.done < s.total) return locked(`Complete all ${L.length} lessons to unlock your full training certificate. You've done ${s.done} so far.`);
+  title = 'Full System Training';
+  what = `has completed every module of <strong>${esc(company.name)}</strong>'s system training: ${mods.map((m) => esc(m.name)).join(', ')}.`;
+  lessonCount = s.total; score = s.score;
+  finished = (rows || []).map((r) => r.completed_at).sort().at(-1);
+} else {
+  const m = mods.find((x) => x.name === want);
+  if (!m) return locked('We couldn\'t find that module.');
+  if (!m.complete) return locked(`Finish all ${m.lessons.length} lessons in ${esc(m.name)} to unlock this certificate. You've done ${m.done} so far.`);
+  title = m.name;
+  what = `has completed the <strong>${esc(m.name)}</strong> training module for <strong>${esc(company.name)}</strong>'s system.`;
+  lessonCount = m.lessons.length; score = m.score; finished = m.finishedOn;
+}
+
+document.title = `Certificate – ${title} – ${profile.full_name}`;
+$('cert').innerHTML = `
+  <span class="corner" style="top:-8cqw;right:-8cqw"></span>
+  <span class="corner" style="bottom:-10cqw;left:-10cqw"></span>
+  <div class="frame"></div>
+  <div class="inner">
+    <img class="logo" src="assets/logo-full.png" alt="The Penguin Group">
+    <div style="display:flex;flex-direction:column;align-items:center;gap:1.4cqw">
+      <span class="kicker">Certificate of completion</span>
+      <h1>${esc(title)}<span class="dot">.</span></h1>
+      <span class="lead">This certifies that</span>
+      <span class="name">${esc(profile.full_name || profile.email)}</span>
+      <span class="what">${what}</span>
+      <div class="stats"><span><b>${lessonCount}</b>lessons</span><span><b>${score}%</b>understanding</span></div>
+    </div>
+    <div class="foot">
+      <div class="sig"><b>${esc(fmtDate(finished))}</b>Date completed</div>
+      <div class="seal" aria-hidden="true"><span>🐧</span><span>Certified</span></div>
+      <div class="sig"><b>${esc(company.implementer_name || 'The Penguin Group')}</b>Implementer, The Penguin Group</div>
+    </div>
+  </div>`;
+}
+build();
+
+function locked(msg) {
+  $('print').hidden = true;
+  $('cert').style.aspectRatio = 'auto';
+  $('cert').innerHTML = `<div style="padding:64px 32px;text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center">
+    <span style="font-size:40px" aria-hidden="true">🔒</span><h1 style="font-size:24px">Certificate locked</h1>
+    <p style="margin:0;color:var(--g600);max-width:460px;line-height:1.6">${msg}</p>
+    <a class="btn btn-ink" href="training.html">Go to training →</a></div>`;
+}
+$('print').addEventListener('click', () => { toast('Choose "Save as PDF" in the print window.'); setTimeout(() => window.print(), 300); });
+</script>
+</body>
+</html>

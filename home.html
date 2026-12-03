@@ -14,6 +14,15 @@
   .tile .t { font-family: var(--display); font-weight: 700; font-size: 24px; }
   .tile .d { font-size: 15px; line-height: 1.6; color: var(--g600); }
   .tile .go { margin-top: auto; font-weight: 600; font-size: 15px; }
+  .continue { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 28px; padding: 24px 28px; border-radius: 24px; background: var(--ink); color: #fff; text-decoration: none; }
+  .continue:hover { color: #fff; box-shadow: 0 18px 48px rgba(11,11,12,0.2); }
+  .continue .play { flex: none; width: 56px; height: 56px; border-radius: 50%; background: var(--amber); display: flex; align-items: center; justify-content: center; }
+  .continue .k { font-size: 13px; font-weight: 600; color: var(--amber); letter-spacing: .03em; text-transform: uppercase; }
+  .continue .t { font-family: var(--display); font-weight: 700; font-size: 22px; line-height: 1.25; color: #fff; }
+  .continue .m { font-size: 14px; color: var(--g300); }
+  .continue .bar { background: rgba(255,255,255,.15); }
+  .continue .cta { margin-left: auto; }
+  .certs { display: flex; flex-wrap: wrap; gap: 8px; }
   @media (max-width: 640px) { header.top, main.wrap { padding-left: 20px !important; padding-right: 20px !important; } }
 </style>
 </head>
@@ -35,6 +44,7 @@
       <h1 id="hello" style="font-weight:700;font-size:40px;line-height:1.15">Welcome back<span class="dot">.</span></h1>
       <p id="intro" style="margin:0;font-size:17px;line-height:1.6;color:var(--g600);max-width:640px">Everything we built for you lives here. Pick where you want to go.</p>
     </div>
+    <a id="continue" class="continue" href="training.html" hidden></a>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:24px">
       <a href="documents.html" class="tile" style="background:var(--lavender)">
         <span class="ic" id="ic-doc"></span>
@@ -50,6 +60,11 @@
         <span class="ic" id="ic-chat"></span>
         <span style="display:flex;flex-direction:column;gap:8px"><span class="t">Penguin Assistant</span><span class="d">Ask how to do anything in your system and get a straight answer.</span></span>
         <span class="go">Start a chat →</span>
+      </a>
+      <a href="messages.html" class="tile" style="background:var(--pink);position:relative">
+        <span class="ic" id="ic-msg"></span>
+        <span style="display:flex;flex-direction:column;gap:8px"><span class="t">Chat to Penguin</span><span class="d">Message your implementer or the Penguin team. Your whole team can see the answers.</span></span>
+        <span class="go">Send a message →</span>
       </a>
       <a href="manage.html" class="tile" data-admin-only hidden style="background:var(--g100);border:1px dashed var(--g300)">
         <span class="ic" id="ic-settings"></span>
@@ -68,6 +83,14 @@
       </span>
       <span style="font-weight:600;font-size:15px;color:var(--ink)">View knowledge report →</span>
     </a>
+    <section style="display:flex;flex-direction:column;gap:16px">
+      <div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px">
+        <h2 style="font-size:22px">Your badges<span class="dot">.</span></h2>
+        <span id="badge-count" class="muted" style="font-size:14px"></span>
+      </div>
+      <div id="badges"></div>
+      <div id="certs" class="certs"></div>
+    </section>
   </main>
   <footer style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:20px 40px;background:var(--g50);font-size:13px;color:var(--g500)">
     <span>Better systems, Bigger profits<span class="dot" style="font-weight:700">.</span></span>
@@ -76,10 +99,12 @@
 </div>
 <script type="module">
 import { supabase, requireUser, esc, initials, firstName, icon, scoreOf } from './js/app.js';
+import { nextLesson, moduleStatus, badges, badgeRow, certUrl } from './js/progress.js';
 const $ = (id) => document.getElementById(id);
 $('ic-doc').innerHTML = icon('documents', 26, '#FBAF2A');
 $('ic-train').innerHTML = icon('training', 26, '#FBAF2A');
 $('ic-chat').innerHTML = icon('chat', 26, '#FBAF2A');
+$('ic-msg').innerHTML = icon('messages', 26, '#FBAF2A');
 $('ic-settings').innerHTML = icon('settings', 26, '#FBAF2A');
 
 const { profile, company } = await requireUser();
@@ -90,8 +115,8 @@ $('hello').innerHTML = `Welcome back, ${esc(firstName(profile.full_name))}<span 
 $('intro').textContent = `Everything we built for ${company.name} lives here. Pick where you want to go.`;
 
 const [{ data: lessons = [] }, { data: progress = [] }] = await Promise.all([
-  supabase.from('lessons').select('id').eq('company_id', profile.company_id),
-  supabase.from('lesson_progress').select('user_id, rating').eq('company_id', profile.company_id),
+  supabase.from('lessons').select('id,title,category,length,sort').eq('company_id', profile.company_id).order('sort'),
+  supabase.from('lesson_progress').select('user_id, lesson_id, rating, completed_at').eq('company_id', profile.company_id),
 ]);
 const mine = (progress || []).filter((p) => p.user_id === profile.id);
 const total = (lessons || []).length;
@@ -100,6 +125,45 @@ const teamScore = scoreOf(progress || []);
 $('score').textContent = myScore === null ? '–' : myScore + '%';
 $('progress-text').textContent = `${mine.length} of ${total} lessons done` + (teamScore === null ? '' : ` · Team score ${teamScore}%`);
 $('progress-bar').style.width = total ? Math.round(mine.length / total * 100) + '%' : '0%';
+
+// ---------- Continue where you left off ----------
+const L = lessons || [];
+const mineMap = new Map(mine.map((r) => [r.lesson_id, r]));
+const next = nextLesson(L, mineMap);
+const mods = moduleStatus(L, mineMap);
+const c = $('continue');
+if (L.length && next) {
+  const mod = mods.find((m) => m.name === next.category);
+  const pos = mod.lessons.indexOf(next) + 1;
+  c.href = 'training.html?id=' + next.id;
+  c.innerHTML = `
+    <span class="play"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="#0B0B0C"><path d="M8 5.5v13l11-6.5z"></path></svg></span>
+    <span style="flex:1 1 280px;display:flex;flex-direction:column;gap:6px;min-width:0">
+      <span class="k">${mine.length ? 'Continue where you left off' : 'Start your training'}</span>
+      <span class="t">${esc(next.title)}</span>
+      <span class="m">${esc(next.category)} · lesson ${pos} of ${mod.lessons.length}${next.length ? ' · ' + esc(next.length) : ''}</span>
+      <span class="bar" style="height:6px;max-width:360px"><span style="width:${Math.round(mod.done / mod.lessons.length * 100)}%"></span></span>
+    </span>
+    <span class="btn btn-amber cta">${mine.length ? 'Continue' : 'Start'} →</span>`;
+  c.hidden = false;
+} else if (L.length) {
+  c.href = 'report.html';
+  c.innerHTML = `<span class="play" aria-hidden="true" style="font-size:26px">🏆</span>
+    <span style="flex:1 1 280px;display:flex;flex-direction:column;gap:6px"><span class="k">All training complete</span>
+    <span class="t">You've finished every lesson. Brilliant work!</span><span class="m">Download your certificates below or check your knowledge report.</span></span>
+    <span class="btn btn-amber cta">View report →</span>`;
+  c.hidden = false;
+}
+
+// ---------- Badges and certificates ----------
+const b = badges(L, mineMap);
+$('badges').innerHTML = badgeRow(b);
+$('badge-count').textContent = `${b.filter((x) => x.earned).length} of ${b.length} earned`;
+const done = mods.filter((m) => m.complete);
+$('certs').innerHTML = done.length
+  ? done.map((m) => `<a class="btn btn-outline" href="${certUrl(m.name)}">🎓 ${esc(m.name)} certificate</a>`).join('')
+    + (done.length === mods.length ? `<a class="btn btn-amber" href="${certUrl('all')}">🏆 Full training certificate</a>` : '')
+  : `<span class="muted" style="font-size:14px">Finish a module to unlock its certificate.</span>`;
 </script>
 </body>
 </html>

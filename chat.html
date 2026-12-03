@@ -72,10 +72,16 @@ const $ = (id) => document.getElementById(id);
 $('top').outerHTML = sidebarTop('chat');
 
 const { profile, company } = await requireUser();
-const [{ data: docs }, { data: lessons }] = await Promise.all([
+const [{ data: docs }, { data: lessons }, { data: answered }] = await Promise.all([
   supabase.from('documents').select('id,title,category,purpose').eq('company_id', profile.company_id),
   supabase.from('lessons').select('id,title,category,about,length,transcript').eq('company_id', profile.company_id),
+  // Questions the Penguin team has already answered for this client (Chat to Penguin)
+  supabase.from('conversations').select('id,subject,conversation_messages(body,sender_role,id)').eq('company_id', profile.company_id).eq('status', 'resolved'),
 ]);
+const PAST = (answered || []).map((c) => {
+  const team = (c.conversation_messages || []).filter((m) => m.sender_role === 'team').sort((a, b) => b.id - a.id)[0];
+  return team ? { id: c.id, subject: c.subject, all: c.conversation_messages.map((m) => m.body).join(' '), reply: team.body } : null;
+}).filter(Boolean);
 
 let chats = [];
 let current = null;   // { id, title } or null for a new, unsaved chat
@@ -106,8 +112,14 @@ function answer(question) {
     ...(lessons || []).map((l) => ({ kind: 'lesson', item: l, s: score(l.title, l.about + ' ' + l.category + ' ' + (l.transcript || '')) })),
   ].filter((h) => h.s > 0).sort((a, b) => b.s - a.s).slice(0, 3);
 
+  const handoff = `[Send this question to your implementer](messages.html?new=1&subject=${encodeURIComponent(question.slice(0, 120))}&body=${encodeURIComponent(question)}${current ? '&chat=' + current.id : ''})`;
+  const past = PAST.map((p) => ({ p, s: score(p.subject, p.all) })).filter((x) => x.s >= 3).sort((a, b) => b.s - a.s)[0]?.p;
+  const pastLine = past ? `Your implementer answered a similar question before (**[${past.subject}](messages.html?id=${past.id})**):\n"${past.reply.length > 300 ? past.reply.slice(0, 300) + '…' : past.reply}"` : '';
+
+  if (!hits.length && !past)
+    return `I couldn't find that in ${company.name}'s documents or training yet.\n\nYour implementer can help: ${handoff} and they'll reply in Chat to Penguin.`;
   if (!hits.length)
-    return `I couldn't find that in ${company.name}'s documents or training yet.\n\nYour implementer can help: email [${company.implementer_email || 'info@thepenguin.group'}](mailto:${company.implementer_email || 'info@thepenguin.group'}) and mention what you were trying to do.`;
+    return `${pastLine}\n\nStill stuck? ${handoff}.`;
 
   // The single transcript step that best matches the question
   const bestStep = (t) => {
@@ -121,15 +133,15 @@ function answer(question) {
     ? `**[${h.item.title}](documents.html?id=${h.item.id})** (${h.item.category}): ${h.item.purpose}`
     : `**[${h.item.title}](training.html?id=${h.item.id})** (${h.item.length} lesson): ${h.item.about}` + (bestStep(h.item.transcript) ? `\n   In the video: "${bestStep(h.item.transcript)}"` : '');
   const [top, ...rest] = hits;
-  let out = `The best place to look is ${line(top)}`;
+  let out = (pastLine ? pastLine + '\n\n' : '') + `${pastLine ? 'Also see' : 'The best place to look is'} ${line(top)}`;
   if (rest.length) out += `\n\nAlso useful:\n${rest.map((h) => '• ' + line(h)).join('\n')}`;
-  out += '\n\nIf that doesn\'t answer it, tell me a bit more about what you\'re trying to do.';
+  out += `\n\nIf that doesn't answer it, tell me a bit more, or ${handoff.replace('[Send', '[send')}.`;
   return out;
 }
 
 // Light formatting: **bold** and [links](url). Only links the assistant generates are rendered.
 const fmt = (s) => esc(s)
-  .replace(/\[([^\]]+)\]\(((?:documents|training|report|chat)\.html[^)\s]*|mailto:[^)\s]+)\)/g, '<a href="$2">$1</a>')
+  .replace(/\[([^\]]+)\]\(((?:documents|training|report|chat|messages)\.html[^)\s]*|mailto:[^)\s]+)\)/g, '<a href="$2">$1</a>')
   .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
 
 // ---------- Rendering ----------
