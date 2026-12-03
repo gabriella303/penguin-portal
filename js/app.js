@@ -39,7 +39,6 @@ export async function requireUser() {
     company = data;
   }
   const ctx = { user, profile, company: company || { name: 'Your company' }, isAdmin: profile.role === 'admin' };
-  mountClientBadge(ctx);
   if (ctx.isAdmin) mountAdminControls(ctx);
   return ctx;
 }
