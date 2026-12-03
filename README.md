@@ -37,3 +37,12 @@ New sign-ups land in **Demo Client Co** by default.
 
 ## Database
 `supabase/setup.sql` creates every table, the access rules and the sample content. `supabase/002_admin_and_mountview.sql` adds admin access levels and the Mountview Group client. `supabase/005_messages.sql` adds Chat to Penguin (conversations, messages, read tracking, live updates). `supabase/006_roles_and_access.sql` adds super admin / admin / user roles and access to several organisations.
+
+## Going live checklist (as of 3 Dec 2026)
+Everything below is already in this repo. When Netlify publishing is available again:
+1. **Netlify:** publish the latest `main` (deploys were paused because the team ran out of credits).
+2. **Supabase SQL Editor:** run `supabase/006_roles_and_access.sql` (`005_messages.sql` has already been run). Existing admins become super admins.
+3. **Supabase → Edge Functions:** deploy a new function named `invite-user` with the code from `supabase/functions/invite-user/index.ts` (keep "Verify JWT" on).
+4. **Supabase → Authentication → URL Configuration:** Site URL = the live portal address; add `<portal address>/index.html` as a redirect URL.
+5. **Supabase → Authentication → Emails → SMTP settings:** connect your own email sender, or invite and reset emails only reach members of the Supabase team.
+6. Test: add yourself a test user in Settings → People & access, open the invite email, set a password, and sign in.
