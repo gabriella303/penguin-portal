@@ -65,13 +65,41 @@ button { font: inherit; }
 .bar { height: 8px; background: var(--g100); border-radius: 4px; overflow: hidden; }
 .bar > span { display: block; height: 100%; background: var(--amber); border-radius: 4px; }
 
-/* Admin controls */
-.admin-box { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 12px; background: var(--ink); color: #fff; }
-.admin-label { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--amber); }
-.admin-select { min-height: 36px; border-radius: 8px; border: 0; padding: 0 8px; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); background: #fff; cursor: pointer; }
-.admin-link { font-size: 13px; font-weight: 600; color: #fff; text-decoration: none; }
-.admin-link:hover { color: var(--amber); }
-header .admin-box { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 10px; padding: 8px 12px; }
+/* Admin: client switcher next to the logo */
+.client-switch { position: relative; display: inline-flex; align-items: center; flex: 1 1 auto; min-width: 0; max-width: 200px; }
+.client-switch select { appearance: none; -webkit-appearance: none; width: 100%; min-height: 34px; padding: 0 28px 0 12px; border: 1px solid var(--g200); border-radius: 999px; background: #fff; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); cursor: pointer; text-overflow: ellipsis; }
+.client-switch select:hover { border-color: var(--g400); background: var(--g50); }
+.client-switch::after { content: ''; position: absolute; right: 12px; top: 50%; width: 6px; height: 6px; margin-top: -5px; border-right: 2px solid var(--g500); border-bottom: 2px solid var(--g500); transform: rotate(45deg); pointer-events: none; }
+.sidebar .logo { gap: 10px; }
+.sidebar .logo .signout { flex: none; font-size: 12px; }
+header.top .client-switch { max-width: 220px; }
+
+/* Which client am I looking at? */
+.client-pill { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; margin-right: 12px; padding: 4px 12px 4px 4px; border-radius: 999px; background: var(--g100); font-size: 13px; color: var(--ink); vertical-align: middle; }
+.client-pill:not(.admin) { padding-left: 12px; }
+.client-pill.admin { background: var(--butter); box-shadow: inset 0 0 0 1px rgba(232,154,26,.45); }
+.client-pill .tag { padding: 2px 8px; border-radius: 999px; background: var(--ink); color: var(--amber); font-size: 11px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
+.topbar > .crumbs { display: flex; flex-wrap: wrap; align-items: center; row-gap: 6px; }
+
+/* Admin inline editing */
+.admin-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn-ghost { border: 1px dashed var(--g400); background: #fff; color: var(--ink); }
+.btn-ghost:hover { border-style: solid; border-color: var(--ink); }
+.btn-danger { border: 1px solid var(--g300); background: #fff; color: #A3121F; }
+.btn-danger:hover { border-color: var(--red); }
+dialog.editor { border: 0; border-radius: 20px; padding: 0; width: min(640px, 94vw); max-height: 90vh; box-shadow: 0 18px 48px rgba(11,11,12,0.25); }
+dialog.editor::backdrop { background: rgba(11,11,12,0.45); }
+.editor form { display: flex; flex-direction: column; gap: 14px; padding: 28px; }
+.editor h2 { font-size: 20px; }
+.editor .f { display: flex; flex-direction: column; gap: 6px; }
+.editor .f label { font-size: 13px; font-weight: 600; color: var(--ink); }
+.editor .f input, .editor .f select, .editor .f textarea { min-height: 42px; padding: 8px 12px; border: 1px solid var(--g300); border-radius: 10px; font: inherit; font-size: 14px; color: var(--ink); background: #fff; }
+.editor .f textarea { min-height: 80px; resize: vertical; }
+.editor .hint { font-size: 12px; color: var(--g500); }
+.editor .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+.editor .form-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 6px; }
+.editor .preview { border-radius: 12px; overflow: hidden; background: var(--ink); aspect-ratio: 16/9; }
+.editor .preview iframe { width: 100%; height: 100%; border: 0; }
 
 @media print {
   .sidebar, .topbar .actions, .no-print { display: none !important; }
