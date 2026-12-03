@@ -35,6 +35,31 @@
   .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
   .form-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 6px; }
   select.inline { min-height: 34px; border: 1px solid var(--g300); border-radius: 8px; padding: 0 8px; font: inherit; font-size: 13px; background: #fff; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--g100); font-size: 12px; font-weight: 600; color: var(--g700); white-space: nowrap; }
+  .chip.here { background: var(--butter); }
+  .role { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .role.client { background: var(--lavender); color: #2E3A8C; }
+  .role.admin { background: var(--mint); color: #0E6B42; }
+  .role.super_admin { background: var(--ink); color: var(--amber); }
+  .status { font-size: 13px; white-space: nowrap; }
+  .status .dotc { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--g300); vertical-align: middle; }
+  .status.active .dotc { background: #1F9D5B; }
+  .status.invited .dotc { background: var(--amber); }
+  .roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+  .roles label { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 2px solid var(--g200); border-radius: 12px; cursor: pointer; font-size: 12px; line-height: 1.45; color: var(--g600); }
+  .roles label b { font-family: var(--display); font-size: 14px; color: var(--ink); display: flex; align-items: center; gap: 8px; }
+  .roles label:has(input:checked) { border-color: var(--ink); background: var(--g50); }
+  .roles label:has(input:disabled) { opacity: .45; cursor: not-allowed; }
+  .roles input { accent-color: #0B0B0C; margin: 0; }
+  .orglist { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 6px; max-height: 220px; overflow-y: auto; padding: 2px; }
+  .orglist label { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--g200); border-radius: 10px; font-size: 14px; color: var(--ink); cursor: pointer; }
+  .orglist label:has(input:checked) { border-color: var(--ink); background: var(--g50); }
+  .orglist input { accent-color: #0B0B0C; width: 16px; height: 16px; }
+  .note { padding: 12px 14px; border-radius: 12px; background: var(--butter); font-size: 13px; line-height: 1.5; color: var(--ink); }
+  .note.err { background: var(--pink); }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .toolbar .search { flex: 1 1 260px; }
   @media (max-width: 640px) { .topbar { padding: 16px 20px; } .content { padding: 20px !important; } }
 </style>
 </head>
@@ -75,7 +100,7 @@
 <dialog id="dlg"><form class="form" id="form" method="dialog"></form></dialog>
 
 <script type="module">
-import { supabase, requireUser, esc, sidebarTop, toast, fmtDate } from './js/app.js';
+import { supabase, requireUser, esc, sidebarTop, toast, fmtDate, ROLE_LABEL } from './js/app.js';
 const $ = (id) => document.getElementById(id);
 $('top').outerHTML = sidebarTop('');
 
@@ -85,16 +110,17 @@ const ORG = ctx.profile.company_id;
 const orgName = ctx.company.name;
 
 let tab = new URLSearchParams(location.search).get('tab') || 'documents';
-let docs = [], lessons = [], orgs = [], people = [];
+let docs = [], lessons = [], orgs = [], people = [], peopleError = null, peopleFilter = 'org', peopleSearch = '';
 
 async function load() {
   const [d, l, o, p] = await Promise.all([
     supabase.from('documents').select('*').eq('company_id', ORG).order('sort'),
     supabase.from('lessons').select('*').eq('company_id', ORG).order('sort'),
     supabase.from('companies').select('*').order('name'),
-    supabase.from('profiles').select('*').order('full_name'),
+    supabase.rpc('admin_people'),
   ]);
   docs = d.data || []; lessons = l.data || []; orgs = o.data || []; people = p.data || [];
+  peopleError = p.error ? 'People & access needs the database update: an admin has to run supabase/006_roles_and_access.sql.' : null;
 }
 
 const DOC_CATS = ['SOPs', 'Process maps', 'System guides'];
@@ -129,31 +155,55 @@ const PANELS = {
       </tr>`).join('')}</tbody></table></div>` : `<div class="empty">No lessons for ${esc(orgName)} yet. Click <strong>+ Add</strong>.</div>`,
   },
   orgs: {
-    title: 'Organisations', sub: () => 'Every client using the portal. Use the switcher in the sidebar to view the portal as one of them.',
-    add: 'Add organisation',
+    title: 'Organisations', sub: () => ctx.isSuper ? 'Every client using the portal. Use the switcher in the sidebar to view the portal as one of them.' : 'The clients you manage. Ask a super admin to add a new organisation.',
+    add: ctx.isSuper ? 'Add organisation' : null,
     render: () => `<div class="card" style="overflow-x:auto"><table>
       <thead><tr><th>Organisation</th><th>Implementer</th><th>Drive folder</th><th>People</th><th></th></tr></thead>
       <tbody>${orgs.map((o) => `<tr>
         <td><strong style="color:var(--ink)">${esc(o.name)}</strong>${o.id === ORG ? ' <span class="pill yes">Viewing</span>' : ''}</td>
         <td>${esc(o.implementer_name || '–')}<div class="sub">${esc(o.implementer_email || '')}</div></td>
         <td>${linkCell(o.drive_folder_url, 'Open folder')}</td>
-        <td>${people.filter((p) => p.company_id === o.id).length}</td>
+        <td>${people.filter((p) => (p.org_ids || []).includes(o.id)).length}</td>
         <td><div class="row-actions"><button class="mini" data-edit="${o.id}">Edit</button></div></td>
       </tr>`).join('')}</tbody></table></div>`,
   },
   people: {
-    title: 'People & access', sub: () => 'Everyone who has signed up. New sign-ups land in Demo Client Co, so move them to their organisation here. Admins can switch between all organisations and manage content.',
-    add: null,
-    render: () => `<div class="card" style="overflow-x:auto"><table>
-      <thead><tr><th>Name</th><th>Organisation</th><th>Access</th><th>Joined</th></tr></thead>
-      <tbody>${people.map((p) => `<tr>
-        <td><strong style="color:var(--ink)">${esc(p.full_name)}</strong>${p.id === ctx.profile.id ? ' <span class="pill yes">You</span>' : ''}<div class="sub">${esc(p.email)}</div></td>
-        <td><select class="inline" data-person="${p.id}" data-field="company_id">${orgs.map((o) => `<option value="${o.id}"${o.id === p.company_id ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}</select></td>
-        <td><select class="inline" data-person="${p.id}" data-field="role"${p.id === ctx.profile.id ? ' disabled title="You can\'t remove your own admin access"' : ''}>
-          <option value="client"${p.role === 'client' ? ' selected' : ''}>Client user</option>
-          <option value="admin"${p.role === 'admin' ? ' selected' : ''}>Admin</option></select></td>
-        <td style="white-space:nowrap">${esc(fmtDate(p.created_at))}</td>
-      </tr>`).join('')}</tbody></table></div>`,
+    title: 'People & access',
+    sub: () => ctx.isSuper
+      ? 'Add people, choose their role and which organisations they can open. New people get an email to set their password.'
+      : 'Add users to the organisations you manage. They get an email to set their password. Only a super admin can add admins.',
+    add: 'Add person',
+    render: () => {
+      if (peopleError) return `<div class="note err">${esc(peopleError)}</div>`;
+      const name = (id) => orgs.find((o) => o.id === id)?.name;
+      const q = peopleSearch.toLowerCase();
+      const shown = people.filter((p) => (peopleFilter === 'all' || p.role === 'super_admin' || (p.org_ids || []).includes(ORG))
+        && (!q || (p.full_name + ' ' + p.email).toLowerCase().includes(q)));
+      const status = (p) => p.last_sign_in_at
+        ? `<span class="status active"><span class="dotc"></span>Active</span><div class="sub">Last in ${esc(fmtDate(p.last_sign_in_at))}</div>`
+        : p.invited_at
+          ? `<span class="status invited"><span class="dotc"></span>Invited</span><div class="sub">Hasn't set a password yet</div>`
+          : `<span class="status"><span class="dotc"></span>Never signed in</span>`;
+      return `<div class="toolbar">
+          <label class="search"><span class="sr-only">Search people</span><input id="people-search" placeholder="Search by name or email" value="${esc(peopleSearch)}"></label>
+          <select class="inline" id="people-filter" aria-label="Show" style="min-height:40px">
+            <option value="org"${peopleFilter === 'org' ? ' selected' : ''}>People in ${esc(orgName)}</option>
+            <option value="all"${peopleFilter === 'all' ? ' selected' : ''}>Everyone I manage</option>
+          </select>
+        </div>
+        ${shown.length ? `<div class="card" style="overflow-x:auto"><table>
+        <thead><tr><th>Name</th><th>Role</th><th>Organisations</th><th>Status</th><th></th></tr></thead>
+        <tbody>${shown.map((p) => `<tr>
+          <td><strong style="color:var(--ink)">${esc(p.full_name)}</strong>${p.id === ctx.profile.id ? ' <span class="pill yes">You</span>' : ''}<div class="sub">${esc(p.email)}</div></td>
+          <td><span class="role ${esc(p.role)}">${esc(ROLE_LABEL[p.role] || p.role)}</span></td>
+          <td>${p.role === 'super_admin' ? '<span class="chip">All organisations</span>' : `<div class="chips">${(p.org_ids || []).map((id) => name(id) ? `<span class="chip${id === ORG ? ' here' : ''}">${esc(name(id))}</span>` : '').join('') || '<span class="muted" style="font-size:13px">None</span>'}${(p.org_ids || []).some((id) => !name(id)) ? `<span class="chip" title="Organisations you don't manage">+${(p.org_ids || []).filter((id) => !name(id)).length} other</span>` : ''}</div>`}</td>
+          <td>${status(p)}</td>
+          <td><div class="row-actions">${p.can_edit ? `
+            <button class="mini" data-person-edit="${p.id}">Edit access</button>
+            <button class="mini" data-person-mail="${p.id}" title="${p.last_sign_in_at ? 'Email them a link to reset their password' : 'Email the set-password invite again'}">${p.last_sign_in_at ? 'Reset password' : 'Resend invite'}</button>
+            <button class="mini danger" data-person-del="${p.id}">Remove</button>` : ''}</div></td>
+        </tr>`).join('')}</tbody></table></div>` : `<div class="empty">${q ? 'Nobody matches that search.' : `Nobody in ${esc(orgName)} yet. Click <strong>+ Add person</strong>.`}</div>`}`;
+    },
   },
 };
 
@@ -233,6 +283,7 @@ function openForm(kind, row = {}) {
 $('form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const kind = e.target.dataset.kind, id = e.target.dataset.id;
+  if (kind === 'person') return savePerson(e.target);
   const data = Object.fromEntries(new FormData(e.target).entries());
   for (const k in data) if (data[k] === '') data[k] = null;
   if (data.sort != null) data.sort = +data.sort;
@@ -246,10 +297,101 @@ $('form').addEventListener('submit', async (e) => {
   await load(); render();
 });
 
+// ---------- People ----------
+const ROLES = [
+  ['client', 'User', 'Sees the portal for the organisations ticked below. Can switch between them if more than one.'],
+  ['admin', 'Admin', 'Everything a user can do, plus manage documents, training, messages and users for their organisations.'],
+  ['super_admin', 'Super admin', 'Everything, in every organisation. Can add organisations and admins.'],
+];
+function openPersonForm(p = null) {
+  const isNew = !p;
+  const role = p?.role || 'client';
+  const ticked = new Set(p ? (p.org_ids || []) : [ORG]);
+  $('form').innerHTML = `<h2>${isNew ? 'Add a person' : 'Edit access'}</h2>
+    <div class="grid2">
+      ${field('full_name', 'Full name', p?.full_name, { required: true })}
+      <div class="f"><label>Email *</label><input name="email" type="email" value="${esc(p?.email || '')}" ${isNew ? 'required' : 'disabled'}></div>
+    </div>
+    <div class="f"><label>Role</label>
+      <div class="roles">${ROLES.map(([v, l, d]) => {
+        const off = !ctx.isSuper && v !== 'client';
+        return `<label title="${off ? 'Only a super admin can give this role' : ''}"><b><input type="radio" name="role" value="${v}"${v === role ? ' checked' : ''}${off ? ' disabled' : ''}>${l}</b>${d}</label>`;
+      }).join('')}</div>
+    </div>
+    <div class="f" id="orgs-field"><label>Organisations they can open</label>
+      <div class="orglist">${orgs.map((o) => `<label><input type="checkbox" name="org" value="${o.id}"${ticked.has(o.id) ? ' checked' : ''}>${esc(o.name)}</label>`).join('')}</div>
+      <span class="hint">${ctx.isSuper ? 'Tick as many as they need.' : 'You can only give access to organisations you manage.'}</span>
+    </div>
+    <div class="note" id="super-note" hidden>Super admins can open every organisation, so there's nothing to tick.</div>
+    ${isNew ? `<div class="note">We'll email them a link to set their password. Until they do, they show as <strong>Invited</strong>.</div>` : ''}
+    <div class="note err" id="form-err" hidden></div>`
+    + `<div class="form-actions"><button type="button" class="btn btn-outline" id="cancel">Cancel</button><button type="submit" class="btn btn-ink" style="min-height:40px">${isNew ? 'Add and send invite' : 'Save'}</button></div>`;
+  $('form').dataset.kind = 'person';
+  $('form').dataset.id = p?.id || '';
+  const syncRole = () => {
+    const sup = $('form').querySelector('[name=role]:checked')?.value === 'super_admin';
+    $('orgs-field').hidden = sup; $('super-note').hidden = !sup;
+  };
+  $('form').querySelectorAll('[name=role]').forEach((r) => r.addEventListener('change', syncRole));
+  syncRole();
+  $('cancel').onclick = () => $('dlg').close();
+  $('dlg').showModal();
+}
+
+// The invite function answers with { error } on failure; dig it out of the response.
+async function callInvite(body) {
+  const { data, error } = await supabase.functions.invoke('invite-user', { body: { ...body, redirect_to: location.origin + '/index.html' } });
+  if (!error) return data;
+  let msg = error.message;
+  try { msg = (await error.context.json()).error || msg; } catch {}
+  if (/Failed to send a request|not found|404/i.test(msg)) msg = 'The invite service isn\'t set up yet: deploy the invite-user function in Supabase (see the setup notes).';
+  throw new Error(msg);
+}
+
+async function savePerson(form) {
+  const id = form.dataset.id;
+  const fd = new FormData(form);
+  const role = fd.get('role');
+  const company_ids = role === 'super_admin' ? [] : fd.getAll('org');
+  const showErr = (m) => { $('form-err').textContent = m; $('form-err').hidden = false; };
+  if (role !== 'super_admin' && !company_ids.length) return showErr('Tick at least one organisation.');
+  const btn = form.querySelector('[type=submit]'); btn.disabled = true;
+  try {
+    if (!id) {
+      await callInvite({ action: 'invite', email: fd.get('email'), full_name: fd.get('full_name'), role, company_ids });
+      toast(`Invite sent to ${fd.get('email')}.`);
+    } else {
+      const { error } = await supabase.rpc('admin_save_user', { target: id, new_name: fd.get('full_name'), new_role: role, new_orgs: company_ids });
+      if (error) throw error;
+      toast('Access updated.');
+    }
+    $('dlg').close();
+    await load(); render();
+  } catch (e) { showErr(e.message); } finally { btn.disabled = false; }
+}
+
 // ---------- Events ----------
 document.addEventListener('click', async (e) => {
   const t = e.target.closest('[data-tab]');
   if (t) { tab = t.dataset.tab; render(); return; }
+  const pe = e.target.closest('[data-person-edit]');
+  if (pe) return openPersonForm(people.find((p) => p.id === pe.dataset.personEdit));
+  const pm = e.target.closest('[data-person-mail]');
+  if (pm) {
+    const p = people.find((x) => x.id === pm.dataset.personMail);
+    pm.disabled = true;
+    try { await callInvite({ action: 'resend', user_id: p.id }); toast(`Email sent to ${p.email}.`); }
+    catch (err) { toast(err.message); } finally { pm.disabled = false; }
+    return;
+  }
+  const pd = e.target.closest('[data-person-del]');
+  if (pd) {
+    const p = people.find((x) => x.id === pd.dataset.personDel);
+    if (!confirm(`Remove ${p.full_name} (${p.email})? Their login is deleted and they lose access to the portal. This can't be undone.`)) return;
+    try { await callInvite({ action: 'delete', user_id: p.id }); toast(`${p.full_name} removed.`); await load(); render(); }
+    catch (err) { toast(err.message); }
+    return;
+  }
   const ed = e.target.closest('[data-edit]');
   if (ed) {
     const list = { documents: docs, lessons, orgs }[tab];
@@ -266,14 +408,16 @@ document.addEventListener('click', async (e) => {
     await load(); render();
   }
 });
-$('add').addEventListener('click', () => openForm(tab));
-$('panel').addEventListener('change', async (e) => {
-  const s = e.target.closest('[data-person]');
-  if (!s) return;
-  const { error } = await supabase.from('profiles').update({ [s.dataset.field]: s.value }).eq('id', s.dataset.person);
-  if (error) { toast('Could not save: ' + error.message); return; }
-  toast(s.dataset.field === 'role' ? 'Access updated.' : 'Organisation updated.');
-  await load(); render();
+$('add').addEventListener('click', () => tab === 'people' ? openPersonForm() : openForm(tab));
+$('panel').addEventListener('change', (e) => {
+  if (e.target.id === 'people-filter') { peopleFilter = e.target.value; render(); }
+});
+$('panel').addEventListener('input', (e) => {
+  if (e.target.id !== 'people-search') return;
+  peopleSearch = e.target.value;
+  const pos = e.target.selectionStart;
+  render();
+  const box = $('people-search'); box.focus(); box.setSelectionRange(pos, pos);
 });
 
 await load();

@@ -59,6 +59,8 @@
 
 <script type="module">
 import { supabase } from './js/app.js';
+// Invite and reset links arrive with #...type=invite / type=recovery (read before Supabase tidies the address)
+const linkType = (location.hash.match(/type=(invite|recovery)/) || [])[1] || null;
 
 const $ = (id) => document.getElementById(id);
 const COPY = {
@@ -66,6 +68,7 @@ const COPY = {
   signup: ['Create your account', 'Set up your login for the client portal.', 'Create account'],
   forgot: ['Reset your password', "Enter your email and we'll send you a reset link.", 'Send reset link'],
   reset: ['Choose a new password', 'Type a new password for your account.', 'Save new password'],
+  invite: ['Welcome to the portal', 'You\'ve been added to The Penguin Group client portal. Choose a password to finish setting up your account.', 'Set password and sign in'],
 };
 let mode = 'signin';
 
@@ -74,9 +77,10 @@ function setMode(m) {
   $('title').innerHTML = COPY[m][0] + '<span class="dot">.</span>';
   $('subtitle').textContent = COPY[m][1];
   $('submit').textContent = COPY[m][2];
-  $('pwlabel').textContent = m === 'reset' ? 'New password' : 'Password';
+  $('pwlabel').textContent = m === 'reset' || m === 'invite' ? 'Choose a password' : 'Password';
   $('password').autocomplete = m === 'signin' ? 'current-password' : 'new-password';
-  document.querySelectorAll('[data-modes]').forEach((el) => { el.hidden = !el.dataset.modes.split(' ').includes(m); });
+  const shown = m === 'invite' ? 'reset' : m;   // the invite screen uses the same fields as reset
+  document.querySelectorAll('[data-modes]').forEach((el) => { el.hidden = !el.dataset.modes.split(' ').includes(shown); });
   showMsg('');
 }
 function showMsg(text, ok = false) {
@@ -88,17 +92,21 @@ document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click'
 
 // Already signed in? Go straight to Home (unless they came from a password reset link).
 supabase.auth.onAuthStateChange((event) => { if (event === 'PASSWORD_RECOVERY') setMode('reset'); });
-const isRecovery = location.hash.includes('type=recovery');
+const isRecovery = !!linkType;
 const { data: { session } } = await supabase.auth.getSession();
 if (session && !isRecovery) location.replace('home.html');
-setMode(isRecovery ? 'reset' : 'signin');
+setMode(linkType === 'invite' ? 'invite' : isRecovery ? 'reset' : 'signin');
+if (/error_code=otp_expired|error=access_denied/.test(location.hash)) {
+  setMode('forgot');
+  showMsg('That link has expired or was already used. Enter your email to get a new one.');
+}
 
 $('form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const name = $('name').value.trim();
   const email = $('email').value.trim();
   const password = $('password').value;
-  if (mode !== 'reset' && !/^\S+@\S+\.\S+$/.test(email)) return showMsg('Please enter a valid email address.');
+  if (mode !== 'reset' && mode !== 'invite' && !/^\S+@\S+\.\S+$/.test(email)) return showMsg('Please enter a valid email address.');
   if (mode === 'signup' && !name) return showMsg('Please enter your full name.');
   if (mode !== 'forgot' && password.length < 6) return showMsg('Passwords need at least 6 characters.');
 
@@ -120,7 +128,7 @@ $('form').addEventListener('submit', async (e) => {
       const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/index.html' });
       if (error) throw error;
       showMsg('If that email has an account, a reset link is on its way.', true);
-    } else if (mode === 'reset') {
+    } else if (mode === 'reset' || mode === 'invite') {
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
       location.replace('home.html');
