@@ -19,7 +19,12 @@ const reply = (body: unknown, status = 200) =>
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   try {
-    const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+    // Service key: the classic one, or the newer "secret" key on projects that use the new API keys
+    let serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+    if (!serviceKey) {
+      try { serviceKey = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}').default || ''; } catch { /* ignore */ }
+    }
+    const admin = createClient(Deno.env.get('SUPABASE_URL')!, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
