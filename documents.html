@@ -15,7 +15,7 @@
   .viewer.has-frame { border: 1px solid var(--g200); padding: 0; }
 </style>
 </head>
-<body>
+<body data-no-client-pill>
 <div class="shell">
   <aside class="sidebar">
     <div id="top"></div>
@@ -24,14 +24,14 @@
       <span class="sr-only">Search documents</span>
       <input id="search" type="search" placeholder="Search documents">
     </label>
+    <button type="button" class="btn btn-ghost" data-add data-admin-only hidden style="width:100%;justify-content:flex-start;border-radius:10px;min-height:40px">+ Add new document</button>
     <div id="groups" style="display:flex;flex-direction:column;gap:20px"><div class="muted" style="padding:0 12px;font-size:14px">Loading…</div></div>
   </aside>
   <main class="main">
     <div class="topbar">
-      <div class="crumbs" id="crumbs">Documents</div>
+      <div class="crumbs" id="crumbs" hidden>Documents</div>
       <div class="actions">
       <div class="admin-actions" data-admin-only hidden>
-        <button type="button" class="btn btn-ghost" data-add>+ Add document</button>
         <button type="button" class="btn btn-outline" data-edit>Edit</button>
         <button type="button" class="btn btn-danger" data-delete>Delete</button>
       </div>
